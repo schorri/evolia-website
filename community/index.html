@@ -8,7 +8,7 @@ section{padding:24px 18px 18px;border-radius:22px;margin-top:18px;background:lin
 <p id="msg" role="status">Abstimmung lädt …</p>
 <article><h2>A · Mehr Natur</h2><p>Wasser am Ufer und raschelnde Blätter.</p><audio controls preload="auto" src="n.mp3" aria-label="Natur anhören"></audio><button disabled value="a">Für Natur stimmen</button></article>
 <article><h2>B · Mehr Musik</h2><p>Klavier und Harfe im Wechselspiel.</p><audio controls preload="auto" src="m.mp3" aria-label="Musik anhören"></audio><button disabled value="b">Für Musik stimmen</button></article>
-<footer>Deine Stimme hilft uns beim nächsten Klangtest. Wir speichern nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.<p><a href="https://www.instagram.com/playevolia/">Zurück zu Instagram</a> · <a href="../">Zum Spiel</a></p>Spielidee von schorri</footer></main>
+<footer>Deine Stimme hilft uns beim nächsten Klangtest. Wir speichern nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.<p><a href="https://www.instagram.com/playevolia/">Zurück zu Instagram</a> · <a href="../">Zum Spiel</a></p></footer></main>
 <script>
 const msg=document.querySelector('#msg'),buttons=[...document.querySelectorAll('button')],tracks=[...document.querySelectorAll('audio')];
 tracks.forEach(a=>a.onplay=()=>tracks.forEach(b=>{if(a!==b)b.pause()}));
