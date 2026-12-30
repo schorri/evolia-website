@@ -1,0 +1,27 @@
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EVOLIA · Glut oder Eis?</title>
+<style>
+@font-face{font-family:DM;src:url(../schriften/dm-sans.woff2)}
+*{box-sizing:border-box}body{margin:0;background:#042831;color:#f5fff9;font:17px/1.45 DM,system-ui}main{max-width:570px;margin:auto;padding:20px}a{color:#9df4d7}header{display:flex;justify-content:space-between;align-items:center;font-size:14px}header a{font: bold 22px Georgia;letter-spacing:3px;color:white;text-decoration:none}
+section{padding:24px 18px 18px;border-radius:22px;margin-top:18px;background:linear-gradient(100deg,#00363cf7,#053e46aa),url(../bilder/insel.webp) center/cover}h1{font:normal clamp(32px,8vw,46px)/1.07 Georgia;margin:9px 0 12px}small{color:#98efd4;letter-spacing:2px;font-size:12px}p{margin:8px 0}article{border:1px solid #477479;background:#0b3941;border-radius:20px;padding:16px;margin:12px 0}h2{font-size:20px;margin:0}button{width:100%;border:0;border-radius:30px;background:#a4f6d5;color:#05353a;font:bold 16px DM,system-ui;padding:13px;cursor:pointer}button:disabled{opacity:.55}audio{display:block;width:100%;height:42px;margin:12px 0}footer{font-size:14px;color:#b1ccce;padding:10px 0 22px}#msg{color:#aff6de;font-weight:bold}meter{width:100%;height:22px}article p{font-size:15px;color:#c1dfdf}
+</style><main><header><a href="../">EVOLIA</a>Community · 02</header>
+<section><small>GLUT ODER EIS?</small><h1>Wo würdest du landen?</h1>Wähle die Insel, die du zuerst erkunden möchtest.</section>
+<p id="msg" role="status">Abstimmung lädt …</p>
+<article><h2>A · Vulkan</h2><button disabled value="a">Auf der Vulkaninsel landen</button></article>
+<article><h2>B · Eisinsel</h2><button disabled value="b">Auf der Eisinsel landen</button></article>
+<footer>Zeig uns, welche Insel dich neugierig macht. Wir speichern nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.<p><a href="https://www.instagram.com/playevolia/">Zurück zu Instagram</a> · <a href="../">Zum Spiel</a></p></footer></main>
+<script>
+const msg=document.querySelector('#msg'),buttons=[...document.querySelectorAll('button')],tracks=[...document.querySelectorAll('audio')];
+tracks.forEach(a=>a.onplay=()=>tracks.forEach(b=>{if(a!==b)b.pause()}));
+async function poll(vote){
+ buttons.forEach(b=>b.disabled=true);
+ try{
+ const r=await fetch('insel.php',vote?{method:'POST',headers:{'X-Evolia':'insel'},body:new URLSearchParams({vote})}:{cache:'no-store'});
+ if(!r.ok)throw Error();
+ const {votes,voted}=await r.json(),sum=votes.a+votes.b;
+ if(!voted){msg.textContent='';buttons.forEach(b=>b.disabled=false);return}
+ msg.textContent='Danke! Folge @playevolia für die Auswertung. '+sum+(sum===1?' Stimme':' Stimmen')+' insgesamt.';
+ buttons.forEach(b=>{const n=votes[b.value],bar=document.createElement('meter');bar.max=sum||1;bar.value=n;bar.setAttribute('aria-label',b.textContent);b.replaceWith(bar,document.createTextNode(n+(n===1?' Stimme':' Stimmen')+' · '+Math.round(100*n/(sum||1))+' %'))})
+ }catch{msg.textContent='Verbindung unterbrochen. Bitte lade die Seite erneut.'}
+}
+buttons.forEach(b=>b.onclick=()=>poll(b.value));poll();
+</script></html>
