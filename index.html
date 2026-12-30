@@ -11,17 +11,18 @@
 <link rel="alternate" hreflang="de" href="https://evolia.phi-link.de/">
 <link rel="alternate" hreflang="en" href="https://evolia.phi-link.de/en/">
 <link rel="preload" as="image" href="bilder/insel.webp">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="marke/schrift/EVOLIA-Titel-Regular.woff2">
+<link rel="preload" as="font" type="font/woff2" crossorigin href="marke/schrift/EVOLIA-Text.woff2">
+<link rel="stylesheet" href="marke/marke.css?v=1.0.0">
 <style>
-@font-face{font-family:'Cormorant Garamond';src:url(schriften/cormorant-garamond.woff2) format('woff2');font-weight:300 700;font-display:swap}
-@font-face{font-family:'DM Sans';src:url(schriften/dm-sans.woff2) format('woff2');font-weight:100 1000;font-display:swap}
 body{margin:0;background:#04161f;color-scheme:dark}
 *,::before{box-sizing:border-box}
-a{color:#f6cf7a}a:hover{color:#fff}
-a:focus-visible,button:focus-visible{outline:3px solid #f6cf7a;outline-offset:3px}
+a{color:#ffcf6b}a:hover{color:#fff}
+a:focus-visible,button:focus-visible{outline:3px solid #ffcf6b;outline-offset:3px}
 .zone{position:relative;padding:72px 24px 72px 56px}
 .zone::before{content:"";position:absolute;left:27px;top:0;bottom:0;width:2px;background:rgba(190,240,232,.35)}
 .ort{position:relative;margin:0;font-size:15px;font-weight:500;color:#bff0e6}
-.ort::before{content:"";position:absolute;left:-36px;top:3px;width:16px;height:16px;border-radius:50%;background:#f6cf7a;border:4px solid #0b4f5a}
+.ort::before{content:"";position:absolute;left:-36px;top:3px;width:16px;height:16px;border-radius:50%;background:#ffcf6b;border:4px solid #0b4f5a}
 .paar{display:grid;grid-template-columns:minmax(0,1fr);gap:28px;max-width:1080px;margin:0 auto;align-items:center}
 .bau{display:grid;grid-template-columns:minmax(0,1fr);max-width:1120px;margin:0 auto}
 .knoepfe{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;max-width:460px}
@@ -31,17 +32,17 @@ a:focus-visible,button:focus-visible{outline:3px solid #f6cf7a;outline-offset:3p
 @keyframes treibt{from{transform:translateY(-8px) rotate(-2deg)}to{transform:translateY(10px) rotate(3deg)}}
 @media(min-width:800px){.bau{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:56px}.bau>.kopf{align-self:end}.bau>.wahl{align-self:start;margin-top:26px}.zelle{grid-column:2;grid-row:1/3;width:100%;margin:0;align-self:center}.zone{padding:110px 48px 110px max(120px,calc(50% - 480px))}.zone::before{left:calc(max(120px,50% - 480px) - 57px)}.zone .paar,.zone .bau,.zone .liste{margin-left:0}.ort::before{left:-64px}.paar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px}.gross{height:900px!important}.held{object-position:50% 42%!important}.tief{object-position:50% 14%!important}.see{height:820px!important}}
 @media(prefers-reduced-motion:reduce){.treibt{animation:none}}@media(max-width:350px){header nav{padding-inline:16px!important;gap:4px!important}header nav a{padding-inline:7px!important}}
-.stein{display:flex;align-items:center;gap:9px;min-height:56px;padding:0 12px;border:2px solid rgba(190,240,232,.6);border-radius:28px;background:rgba(4,40,48,.35);color:#eafaf6;font:700 16px 'DM Sans',system-ui,sans-serif;text-align:left;cursor:pointer}.stein[aria-pressed=true]{border-color:#f6cf7a;background:#f6cf7a;color:#0a3038}
+.stein{display:flex;align-items:center;gap:9px;min-height:56px;padding:0 12px;border:2px solid rgba(190,240,232,.6);border-radius:28px;background:rgba(4,40,48,.35);color:#eafaf6;font:700 16px var(--schrift-text);text-align:left;cursor:pointer}.stein[aria-pressed=true]{border-color:#ffcf6b;background:#ffcf6b;color:#0a3038}
 html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
 </head>
-<body><div style="font-family:'DM Sans',system-ui,sans-serif;font-size:17px;line-height:1.6;color:#eafaf6;background:#04161f;overflow:hidden">
+<body><div style="font-family:var(--schrift-text);font-size:17px;line-height:1.6;color:#eafaf6;background:#04161f;overflow:hidden">
 
 <header class="gross" style="position:relative;height:760px;background:#0c6b73">
 <img class="held" src="bilder/insel.webp" alt="Grüne Insel mit großem Baum und Wasserfall im Abendlicht" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 30%">
 <div style="position:absolute;inset:0;background:linear-gradient(180deg,rgba(6,40,48,.62) 0,rgba(6,40,48,0) 130px,rgba(6,70,78,0) 42%,rgba(6,72,80,.86) 70%,#0c6b73 100%)"></div>
 <nav style="position:relative;display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:1180px;margin:0 auto;padding:14px 24px">
-<b style="font-family:'Cormorant Garamond',Georgia,serif;font-size:26px;font-weight:700;letter-spacing:.06em;color:#fff">EVOLIA</b>
+<img src="marke/wortmarke/evolia-hell.svg?v=1.0.0" alt="EVOLIA" width="124" height="26" style="display:block">
 <div style="display:flex;gap:4px;font-size:15px;font-weight:500">
 <a href="#spiel" style="padding:10px;color:#fff;text-decoration:none">Spiel</a>
 <a href="#tagebuch" style="padding:10px;color:#fff;text-decoration:none">Tagebuch</a>
@@ -49,9 +50,9 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 </div>
 </nav>
 <div style="position:absolute;left:0;right:0;bottom:36px;max-width:1180px;margin:0 auto;padding:0 24px">
-<h1 style="margin:0;max-width:11em;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(46px,8vw,92px);line-height:1;letter-spacing:-.01em;color:#fff;text-wrap:balance">Alles beginnt mit einer Zelle.</h1>
+<h1 style="margin:0;max-width:11em;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(42px,7.4vw,84px);line-height:1;color:#fff;text-wrap:balance">Alles beginnt mit einer Zelle.</h1>
 <p style="margin:16px 0 22px;max-width:30em;color:#f2fffb">EVOLIA ist ein ruhiges Evolutionsspiel für Android, noch in Entwicklung. Tauche ab und sieh, was in deiner Oase entsteht.</p>
-<a href="#spiel" style="display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:26px;background:#f6cf7a;color:#0a3038;font-weight:700;text-decoration:none">Abtauchen
+<a href="#spiel" style="display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:26px;background:#ffcf6b;color:#0a3038;font-weight:700;text-decoration:none">Abtauchen
 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg></a>
 </div>
 </header>
@@ -61,7 +62,7 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <div class="bau">
 <div class="kopf">
 <p class="ort">Helles Wasser</p>
-<h2 style="margin:10px 0 12px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(42px,5.6vw,68px);line-height:1;color:#fff;text-wrap:balance">Bau dir deine erste Zelle.</h2>
+<h2 style="margin:10px 0 12px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(38px,5.2vw,62px);line-height:1;color:#fff;text-wrap:balance">Bau dir deine erste Zelle.</h2>
 <p style="margin:0;max-width:28em">Tippe auf die Bausteine. Jeder verändert ihren Körper und entscheidet mit, wo sie leben kann.</p>
 </div>
 <div class="zelle"><img class="treibt" id="zelle" src="bilder/k1.webp" alt="Deine Zelle: Lichtkeim" style="display:block;width:100%;aspect-ratio:1"></div>
@@ -72,7 +73,7 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <button type="button" class="stein" data-stein="antrieb" aria-pressed="false"><svg width="26" height="26" style="flex:none" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="16" r="5"/><path d="M15 12c4-3 5 3 8 0s4-1 5 0M15 16c4-3 5 3 8 0s4-1 5 0M15 20c4-3 5 3 8 0s4-1 5 0"/></svg><span style="line-height:1.15">Antrieb</span></button>
 <button type="button" class="stein" data-stein="schutz" aria-pressed="false"><svg width="26" height="26" style="flex:none" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3 27 9.500v13L16 29 5 22.500v-13zM16 3v8m0 0 6 4v7l-6 3-6-3v-7z"/></svg><span style="line-height:1.15">Schutz</span></button>
 </div>
-<p aria-live="polite" style="margin:20px 0 0;max-width:27em;min-height:7.6em"><b style="display:block;margin-bottom:4px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:700;font-size:34px;line-height:1.1;color:#f6cf7a"><span id="name">Lichtkeim</span></b><span id="satz">Lebt vom Licht und mag helles Wasser.</span></p>
+<p aria-live="polite" style="margin:20px 0 0;max-width:27em;min-height:7.6em"><b style="display:block;margin-bottom:4px;font-family:var(--schrift-titel);font-weight:400;font-size:34px;line-height:1.1;color:#ffcf6b"><span id="name">Lichtkeim</span></b><span id="satz">Lebt vom Licht und mag helles Wasser.</span></p>
 </div>
 </div>
 </section>
@@ -81,11 +82,11 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <div class="paar">
 <div>
 <p class="ort">Schattenrand</p>
-<h2 style="margin:10px 0 14px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(36px,5vw,58px);line-height:1.04;color:#fff;text-wrap:balance">Allein zu wenig. Zusammen genug.</h2>
+<h2 style="margin:10px 0 14px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(33px,4.6vw,53px);line-height:1.04;color:#fff;text-wrap:balance">Allein zu wenig. Zusammen genug.</h2>
 <p style="margin:0;max-width:32em">Eine Art lebt vom Licht, die andere von Nährstoffen. Wo keine allein satt wird, teilen sie, was sie finden, und werden zur Kolonie.</p>
 </div>
 <div style="padding:9px;border-radius:42px;background:#021016;width:min(100%,300px);box-shadow:0 30px 60px rgba(0,20,28,.45)">
-<img src="bilder/handy_kolonie.webp" alt="Spielbild: Am Schattenrand verbinden sich zwei Zellen zur ersten Kolonie und teilen ihre Energie" style="display:block;width:100%;border-radius:33px">
+<img src="bilder/handy_kolonie.webp?v=1.0.0" alt="Spielbild: Am Schattenrand leben mehrere Zellen zweier Arten in einer gemeinsamen Hülle und teilen ihre Energie" style="display:block;width:100%;border-radius:33px">
 </div>
 </div>
 </section>
@@ -94,11 +95,11 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <div class="paar">
 <div>
 <p class="ort">Dunkle Tiefe</p>
-<h2 style="margin:10px 0 14px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(36px,5vw,58px);line-height:1.04;color:#fff;text-wrap:balance">Ein Teil zieht hinaus</h2>
+<h2 style="margin:10px 0 14px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(33px,4.6vw,53px);line-height:1.04;color:#fff;text-wrap:balance">Ein Teil zieht hinaus</h2>
 <p style="margin:0;max-width:32em">Aus DNA wird eine Zelle, aus Zellen wird eine Kolonie. Irgendwann brechen Nachkommen ins offene Meer auf. Du kannst ihnen folgen, die ganze Küste überblicken und jederzeit zur Mutter zurückkehren.</p>
 </div>
 <figure style="margin:0;width:min(100%,300px)">
-<div style="padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video src="bilder/planet-oase-deutsch.mp4" poster="bilder/planet-oase-start.webp" controls playsinline preload="none" aria-label="Von der Oase über die Küste bis zum Rand des Planeten" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video></div>
+<div style="padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video src="bilder/planet-oase-deutsch.mp4?v=1.0.0" poster="bilder/planet-oase-start.webp" controls playsinline preload="none" aria-label="Von der Oase über die Küste bis zum Rand des Planeten" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video></div>
 <figcaption style="margin-top:12px;font-size:15px;color:#bff0e6">Aus dem Spiel, mit Musik: von der Oase bis zum Rand des Planeten</figcaption>
 </figure>
 </div>
@@ -106,63 +107,63 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 
 <section id="tagebuch" class="zone" style="background:linear-gradient(180deg,#063140,#052330 50%,#04161f)">
 <div class="liste" style="max-width:1080px;margin-right:auto">
-<h2 style="margin:0 0 26px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(36px,5vw,58px);line-height:1.04;color:#fff;text-wrap:balance">Was gerade entsteht</h2>
+<h2 style="margin:0 0 26px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(33px,4.6vw,53px);line-height:1.04;color:#fff;text-wrap:balance">Was gerade entsteht</h2>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(400px,100%),1fr));gap:36px 32px">
 <article>
 <img src="bilder/moegliche-koerper.webp" alt="Durchscheinender Meeresgleiter mit goldgesäumten Flossen, im Körper leuchten die Zellen der Kolonie" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">30. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Was wird aus deiner Kolonie?</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">30. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Was wird aus deiner Kolonie?</h3>
 <p style="margin:0">Am Anfang schwimmt jetzt nur noch eine einzige Zelle in der Oase. Zieht ihre Familie später ans Riff, zeigt sie dir, was einmal aus ihr werden könnte: ein Gleiter im offenen Meer, ein Fächer in der Strömung oder ein Läufer am Ufer. Welche Körper möglich sind, folgt aus der DNA, die du ihr mitgegeben hast. Noch ist es ein Ausblick.</p>
 </article>
 <article>
 <img src="bilder/goldene-einschluesse.webp" alt="Zellen im klaren Wasser, eine mit goldenen Einschlüssen ist hervorgehoben, ihre Verwandten tragen sie ebenfalls" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">30. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Woran du deine Familie erkennst</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">30. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Woran du deine Familie erkennst</h3>
 <p style="margin:0">Ganz selten kommt eine Zelle mit goldenen Einschlüssen oder einem doppelten Saum zur Welt. Stärker macht sie das nicht, aber ihre Nachkommen tragen es weiter. Das Tagebuch zeigt dir deine längste Linie und bringt dich mit einem Tipp zu ihr, auch wenn sie längst im Meer lebt.</p>
 </article>
 <article>
 <img src="bilder/planet-oase.webp" alt="Die Oase als kleine Insel im weiten Meer, dahinter ferne Inseln und der leuchtende Rand des Planeten" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">30. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Ein kleiner Fleck auf deinem Planeten</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">30. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Ein kleiner Fleck auf deinem Planeten</h3>
 <p style="margin:0">Zieh die Ansicht auf, und aus der Oase wird eine Küste, aus der Küste ein Meer und aus dem Meer ein Planet. Weit draußen liegen Inseln, auf denen noch niemand war. Auch der Aufbruch ist größer geworden: Mindestens sechs Zellen ziehen gemeinsam los.</p>
 </article>
 <article>
 <img src="bilder/meer-uebersicht.webp" alt="Küste von oben: unten die Oase, dahinter das Felsentor und im Meer die ausgezogenen Nachkommen" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">29. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Das Meer bleibt offen</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">29. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Das Meer bleibt offen</h3>
 <p style="margin:0">Hast du die Oase gemeistert, führt eine einzige Geste hinaus: von der Mutter über die Küste hinab ins Riff. Dort leben ihre Nachkommen zwischen Seegras, Quallen und Fischschwärmen, bei Tag und bei Nacht.</p>
 </article>
 <article>
-<img src="bilder/stammbaum.webp" alt="Stammbaum mit einer Kolonie aus zwei Arten und ihren Nachkommen im Meer, beide mit demselben Muster" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">29. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Ein Stammbaum für deine Kolonien</h3>
+<img src="bilder/stammbaum.webp?v=1.0.0" alt="Stammbaum mit einer Kolonie aus zwei Arten und ihren Nachkommen im Meer, beide mit demselben Muster" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">29. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Ein Stammbaum für deine Kolonien</h3>
 <p style="margin:0">Jede Kolonie steht mit ihrem eigenen Muster im Stammbaum. Ziehen Nachkommen ins Meer, bleiben sie dort verzeichnet und tragen sichtbar das Muster ihrer Mutter.</p>
 </article>
 <article>
 <img src="bilder/muster.webp" alt="Kolonien mit unterschiedlichen Mustern und Farbverläufen aus der Nähe" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">29. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Jede Kolonie hat ihr eigenes Gesicht</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">29. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Jede Kolonie hat ihr eigenes Gesicht</h3>
 <p style="margin:0">Jede erbt Muster und Farbverlauf von ihren Zellen und pulsiert in ihrem eigenen Takt. Neu ist auch die Musik: Sie beginnt mit einzelnen Tönen und wird mit deiner Welt voller.</p>
 </article>
 <article>
 <img src="bilder/kolonien.webp" alt="Mehrere Kolonien mit unterschiedlichen Umrissen" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px">
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">29. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Der erste Aufbruch ins Meer</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">29. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Der erste Aufbruch ins Meer</h3>
 <p style="margin:0">Sechs Kolonien leben in einer Oase, jede mit eigenem Umriss. Ein Teil zieht weiter.</p>
 </article>
 <article>
 <picture><source media="(prefers-reduced-motion: reduce)" srcset="bilder/nacht_still.webp"><img src="bilder/nacht.webp" alt="Zellen und kleine Kolonien treiben nachts durch die Oase" loading="lazy" style="display:block;width:100%;aspect-ratio:4/3;object-fit:cover;border-radius:20px"></picture>
-<p style="margin:16px 0 0;font-size:15px;color:#f6cf7a">28. Dezember 2026</p>
-<h3 style="margin:2px 0 6px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:28px;line-height:1.1;color:#fff">Die Oase wird lebendig</h3>
+<p style="margin:16px 0 0;font-size:15px;color:#ffcf6b">28. Dezember 2026</p>
+<h3 style="margin:2px 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#fff">Die Oase wird lebendig</h3>
 <p style="margin:0">Zellen treiben mit der Strömung. Nachts glimmen nur noch ihre Kerne.</p>
 </article>
 </div>
 <div style="margin-top:40px;padding-top:22px;border-top:1px solid rgba(190,240,232,.25);max-width:34em">
-<p style="margin:0;font-size:15px;color:#f6cf7a">28. Dezember 2026</p>
-<h3 style="margin:2px 0 4px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;line-height:1.1;color:#fff">Eine erste Zellkolonie</h3>
+<p style="margin:0;font-size:15px;color:#ffcf6b">28. Dezember 2026</p>
+<h3 style="margin:2px 0 4px;font-family:var(--schrift-titel);font-weight:600;font-size:23px;line-height:1.1;color:#fff">Eine erste Zellkolonie</h3>
 <p style="margin:0 0 26px">Zwei Zellen verbinden sich. Ihre gemeinsame Hülle folgt der DNA.</p>
-<p style="margin:0;font-size:15px;color:#f6cf7a">26. Dezember 2026</p>
-<h3 style="margin:2px 0 4px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:26px;line-height:1.1;color:#fff">Der Ursprung</h3>
+<p style="margin:0;font-size:15px;color:#ffcf6b">26. Dezember 2026</p>
+<h3 style="margin:2px 0 4px;font-family:var(--schrift-titel);font-weight:600;font-size:23px;line-height:1.1;color:#fff">Der Ursprung</h3>
 <p style="margin:0">Die erste spielbare Oase entsteht, mit DNA-Editor und Forschungstagebuch.</p>
 </div>
 </div>
@@ -172,15 +173,15 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <img src="bilder/planet-weite.webp" alt="Der ganze Planet: die Oase in der Mitte, ringsum Inseln mit Wald, Sand und Lava unter leuchtender Atmosphäre" loading="lazy" style="position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 40%">
 <div style="position:absolute;inset:0;background:linear-gradient(180deg,#04161f 0,rgba(4,22,31,0) 24%,rgba(4,30,42,0) 38%,rgba(4,30,42,.88) 78%,#04202c 100%)"></div>
 <div style="position:absolute;left:0;right:0;bottom:44px;max-width:1180px;margin:0 auto;padding:0 24px">
-<h2 style="margin:0;max-width:12em;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:clamp(42px,6.4vw,76px);line-height:1;color:#fff;text-wrap:balance">Deine Reise hat gerade erst begonnen.</h2>
+<h2 style="margin:0;max-width:12em;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(38px,5.9vw,70px);line-height:1;color:#fff;text-wrap:balance">Deine Reise hat gerade erst begonnen.</h2>
 <p style="margin:16px 0 22px;max-width:30em">In der Demo kannst du das Meer schon erkunden. Besiedeln lässt es sich später. Wie es weitergeht, zeigen wir auf Instagram.</p>
-<a href="https://www.instagram.com/playevolia/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:26px;background:#f6cf7a;color:#0a3038;font-weight:700;text-decoration:none">@playevolia folgen</a>
+<a href="https://www.instagram.com/playevolia/" target="_blank" rel="noopener noreferrer" style="display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:26px;background:#ffcf6b;color:#0a3038;font-weight:700;text-decoration:none">@playevolia folgen</a>
 </div>
 </section>
 
 <section style="background:#04202c;padding:64px 24px 28px">
 <div style="max-width:1080px;margin:0 auto">
-<h2 style="margin:0 0 22px;font-family:'Cormorant Garamond',Georgia,serif;font-weight:600;font-size:38px;line-height:1.05;color:#fff">Häufige Fragen</h2>
+<h2 style="margin:0 0 22px;font-family:var(--schrift-titel);font-weight:400;font-size:38px;line-height:1.05;color:#fff">Häufige Fragen</h2>
 <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:24px 40px">
 <div><h3 style="margin:0 0 4px;font-size:18px;color:#fff">Wann erscheint EVOLIA?</h3><p style="margin:0;color:#c9e4e2">Ein Termin steht noch nicht fest. Zuerst wird die Demo weiterentwickelt und mit Spielern getestet.</p></div>
 <div><h3 style="margin:0 0 4px;font-size:18px;color:#fff">Auf welchen Geräten?</h3><p style="margin:0;color:#c9e4e2">Auf Android-Smartphones, im Hochformat gespielt.</p></div>

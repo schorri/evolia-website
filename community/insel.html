@@ -1,22 +1,21 @@
 <!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#042831"><title>EVOLIA · Glut oder Eis?</title>
 <link rel="preload" as="image" href="../bilder/insel-vulkan.webp"><link rel="preload" as="image" href="../bilder/insel-eis.webp">
+<link rel="stylesheet" href="../marke/marke.css?v=1.0.0">
 <style>
-@font-face{font-family:DM;src:url(../schriften/dm-sans.woff2);font-display:swap}
-@font-face{font-family:Cormorant;src:url(../schriften/cormorant-garamond.woff2);font-weight:300 700;font-display:swap}
 *{box-sizing:border-box}
-body{margin:0;background:#042831;color:#f5fff9;font:16px/1.4 DM,system-ui}
+body{margin:0;background:#042831;color:#f5fff9;font:16px/1.4 var(--schrift-text)}
 /* Beide Ziele passen immer in den sichtbaren Bereich, auch im Fenster von Instagram. */
 main{display:flex;flex-direction:column;gap:10px;max-width:570px;min-height:100vh;min-height:100svh;margin:auto;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
 header{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#b9dcd8}
-header a{display:flex;align-items:center;min-height:44px;font:700 23px Cormorant,Georgia,serif;letter-spacing:.06em;color:#fff;text-decoration:none}
-h1{margin:0;font:600 clamp(29px,8.6vw,42px)/1.05 Cormorant,Georgia,serif;text-wrap:balance}
+header a{display:flex;align-items:center;min-height:44px;color:#fff;text-decoration:none}
+h1{margin:0;font:400 clamp(27px,8vw,39px)/1.08 var(--schrift-titel);text-wrap:balance}
 #msg{margin:0;min-height:1.4em;color:#c9e9e2}
 #msg.danke{color:#ffd98a;font-weight:600}
 .ziele{flex:1;display:grid;grid-auto-rows:1fr;gap:10px;min-height:250px}
 .ziel{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;width:100%;min-height:118px;padding:12px 14px;overflow:hidden;border:2px solid #3f7f80;border-radius:22px;background:#0b3941 center/cover;color:#fff;font:inherit;text-align:left;text-shadow:0 1px 6px #00222a,0 0 2px #00222a;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 .ziel::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#04283100 15%,#042831c4 58%,#042831ed)}
 .ziel>*{position:relative}
-.ziel b{font:600 clamp(24px,7vw,32px)/1.05 Cormorant,Georgia,serif}
+.ziel b{font:600 clamp(24px,7vw,32px)/1.05 var(--schrift-titel)}
 .ziel span{font-size:15px}
 .ziel:active{transform:scale(.985)}
 .ziel:focus-visible,a:focus-visible,#nochmal:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
@@ -26,7 +25,7 @@ h1{margin:0;font:600 clamp(29px,8.6vw,42px)/1.05 Cormorant,Georgia,serif;text-wr
 .balken{display:block;height:10px;margin-top:6px;border-radius:5px;background:#ffffff3d;overflow:hidden}
 .balken i{display:block;height:100%;border-radius:5px;background:#ffd98a;transition:width .7s ease-out}
 nav{display:flex;gap:8px}
-nav a,#nochmal{display:flex;flex:1;align-items:center;justify-content:center;min-height:48px;padding:6px 12px;border:1px solid #477479;border-radius:24px;background:#0b3941;color:#eafff8;font:600 15px DM,system-ui;text-align:center;text-decoration:none}
+nav a,#nochmal{display:flex;flex:1;align-items:center;justify-content:center;min-height:48px;padding:6px 12px;border:1px solid #477479;border-radius:24px;background:#0b3941;color:#eafff8;font:600 15px var(--schrift-text);text-align:center;text-decoration:none}
 .fertig nav a:first-child{border-color:#a4f6d5;background:#a4f6d5;color:#05353a}
 #nochmal{flex:none;cursor:pointer}[hidden]{display:none!important}
 footer{font-size:13px;line-height:1.4;color:#a9c8c8}
@@ -34,7 +33,7 @@ footer{font-size:13px;line-height:1.4;color:#a9c8c8}
 @media(orientation:landscape) and (max-height:560px){main{max-width:900px}.ziele{grid-auto-flow:column;grid-auto-columns:1fr;min-height:130px}}
 @media(prefers-reduced-motion:reduce){.balken i{transition:none}.ziel:active{transform:none}}
 </style>
-<main><header><a href="../">EVOLIA</a>Community · 02</header>
+<main><header><a href="../"><img src="../marke/wortmarke/evolia-hell.svg?v=1.0.0" alt="EVOLIA" width="124" height="26" style="display:block"></a>Community · 02</header>
 <h1>Wo würdest du landen?</h1>
 <p id="msg" role="status">Abstimmung lädt …</p>
 <button id="nochmal" hidden>Noch einmal versuchen</button>

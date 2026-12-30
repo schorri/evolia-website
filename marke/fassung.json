@@ -1,0 +1,13 @@
+{
+ "name": "EVOLIA Markenpaket",
+ "fassung": "1.0.0",
+ "dateien": {
+  "marke.css": "4067b40dc2bf3390",
+  "schrift/EVOLIA-Titel-Regular.woff2": "969c18e0f2335ce2",
+  "schrift/EVOLIA-Titel-SemiBold.woff2": "8d353f0bb7a38d5d",
+  "schrift/EVOLIA-Text.woff2": "d32151575d4d8a00",
+  "schrift/OFL-EVOLIA-Text.txt": "580df76c95a1ec5a",
+  "wortmarke/evolia-hell.svg": "491b792eacc12df5",
+  "wortmarke/evolia-dunkel.svg": "8eccddfca1fbf309"
+ }
+}
