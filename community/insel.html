@@ -1,27 +1,64 @@
-<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>EVOLIA · Glut oder Eis?</title>
+<!doctype html><html lang="de"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex"><meta name="theme-color" content="#042831"><title>EVOLIA · Glut oder Eis?</title>
+<link rel="preload" as="image" href="../bilder/insel-vulkan.webp"><link rel="preload" as="image" href="../bilder/insel-eis.webp">
 <style>
-@font-face{font-family:DM;src:url(../schriften/dm-sans.woff2)}
-*{box-sizing:border-box}body{margin:0;background:#042831;color:#f5fff9;font:17px/1.45 DM,system-ui}main{max-width:570px;margin:auto;padding:20px}a{color:#9df4d7}header{display:flex;justify-content:space-between;align-items:center;font-size:14px}header a{font: bold 22px Georgia;letter-spacing:3px;color:white;text-decoration:none}
-section{padding:24px 18px 18px;border-radius:22px;margin-top:18px;background:linear-gradient(100deg,#00363cf7,#053e46aa),url(../bilder/insel.webp) center/cover}h1{font:normal clamp(32px,8vw,46px)/1.07 Georgia;margin:9px 0 12px}small{color:#98efd4;letter-spacing:2px;font-size:12px}p{margin:8px 0}article{border:1px solid #477479;background:#0b3941;border-radius:20px;padding:16px;margin:12px 0}h2{font-size:20px;margin:0}button{width:100%;border:0;border-radius:30px;background:#a4f6d5;color:#05353a;font:bold 16px DM,system-ui;padding:13px;cursor:pointer}button:disabled{opacity:.55}audio{display:block;width:100%;height:42px;margin:12px 0}footer{font-size:14px;color:#b1ccce;padding:10px 0 22px}#msg{color:#aff6de;font-weight:bold}meter{width:100%;height:22px}article p{font-size:15px;color:#c1dfdf}
-</style><main><header><a href="../">EVOLIA</a>Community · 02</header>
-<section><small>GLUT ODER EIS?</small><h1>Wo würdest du landen?</h1>Wähle die Insel, die du zuerst erkunden möchtest.</section>
+@font-face{font-family:DM;src:url(../schriften/dm-sans.woff2);font-display:swap}
+@font-face{font-family:Cormorant;src:url(../schriften/cormorant-garamond.woff2);font-weight:300 700;font-display:swap}
+*{box-sizing:border-box}
+body{margin:0;background:#042831;color:#f5fff9;font:16px/1.4 DM,system-ui}
+/* Beide Ziele passen immer in den sichtbaren Bereich, auch im Fenster von Instagram. */
+main{display:flex;flex-direction:column;gap:10px;max-width:570px;min-height:100vh;min-height:100svh;margin:auto;padding:max(10px,env(safe-area-inset-top)) 14px max(12px,env(safe-area-inset-bottom))}
+header{display:flex;justify-content:space-between;align-items:center;font-size:14px;color:#b9dcd8}
+header a{display:flex;align-items:center;min-height:44px;font:700 23px Cormorant,Georgia,serif;letter-spacing:.06em;color:#fff;text-decoration:none}
+h1{margin:0;font:600 clamp(29px,8.6vw,42px)/1.05 Cormorant,Georgia,serif;text-wrap:balance}
+#msg{margin:0;min-height:1.4em;color:#c9e9e2}
+#msg.danke{color:#ffd98a;font-weight:600}
+.ziele{flex:1;display:grid;grid-auto-rows:1fr;gap:10px;min-height:250px}
+.ziel{position:relative;display:flex;flex-direction:column;justify-content:flex-end;gap:2px;width:100%;min-height:118px;padding:12px 14px;overflow:hidden;border:2px solid #3f7f80;border-radius:22px;background:#0b3941 center/cover;color:#fff;font:inherit;text-align:left;text-shadow:0 1px 6px #00222a,0 0 2px #00222a;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+.ziel::before{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#04283100 15%,#042831c4 58%,#042831ed)}
+.ziel>*{position:relative}
+.ziel b{font:600 clamp(24px,7vw,32px)/1.05 Cormorant,Georgia,serif}
+.ziel span{font-size:15px}
+.ziel:active{transform:scale(.985)}
+.ziel:focus-visible,a:focus-visible,#nochmal:focus-visible{outline:3px solid #ffd98a;outline-offset:2px}
+.ziel:disabled{cursor:default;opacity:1;color:#fff}
+.a{background-image:url(../bilder/insel-vulkan.webp)}.b{background-image:url(../bilder/insel-eis.webp)}
+.gewaehlt{border-color:#ffd98a}
+.balken{display:block;height:10px;margin-top:6px;border-radius:5px;background:#ffffff3d;overflow:hidden}
+.balken i{display:block;height:100%;border-radius:5px;background:#ffd98a;transition:width .7s ease-out}
+nav{display:flex;gap:8px}
+nav a,#nochmal{display:flex;flex:1;align-items:center;justify-content:center;min-height:48px;padding:6px 12px;border:1px solid #477479;border-radius:24px;background:#0b3941;color:#eafff8;font:600 15px DM,system-ui;text-align:center;text-decoration:none}
+.fertig nav a:first-child{border-color:#a4f6d5;background:#a4f6d5;color:#05353a}
+#nochmal{flex:none;cursor:pointer}[hidden]{display:none!important}
+footer{font-size:13px;line-height:1.4;color:#a9c8c8}
+@media(max-height:560px){h1{font-size:27px}main{gap:7px}.ziele{gap:7px;min-height:220px}.ziel{min-height:104px;padding:9px 13px}header a{min-height:34px}}
+@media(orientation:landscape) and (max-height:560px){main{max-width:900px}.ziele{grid-auto-flow:column;grid-auto-columns:1fr;min-height:130px}}
+@media(prefers-reduced-motion:reduce){.balken i{transition:none}.ziel:active{transform:none}}
+</style>
+<main><header><a href="../">EVOLIA</a>Community · 02</header>
+<h1>Wo würdest du landen?</h1>
 <p id="msg" role="status">Abstimmung lädt …</p>
-<article><h2>A · Vulkan</h2><button disabled value="a">Auf der Vulkaninsel landen</button></article>
-<article><h2>B · Eisinsel</h2><button disabled value="b">Auf der Eisinsel landen</button></article>
-<footer>Zeig uns, welche Insel dich neugierig macht. Wir speichern nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.<p><a href="https://www.instagram.com/playevolia/">Zurück zu Instagram</a> · <a href="../">Zum Spiel</a></p></footer></main>
+<button id="nochmal" hidden>Noch einmal versuchen</button>
+<div class="ziele">
+<button class="ziel a" value="a" disabled><b>Vulkan</b><span>Was gedeiht neben der Glut?</span></button>
+<button class="ziel b" value="b" disabled><b>Eisinsel</b><span>Wer überlebt unter dem Eis?</span></button>
+</div>
+<nav><a href="https://www.instagram.com/playevolia/">Zurück zu Instagram</a><a href="../">Zum Spiel</a></nav>
+<footer>Wir speichern nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.</footer></main>
 <script>
-const msg=document.querySelector('#msg'),buttons=[...document.querySelectorAll('button')],tracks=[...document.querySelectorAll('audio')];
-tracks.forEach(a=>a.onplay=()=>tracks.forEach(b=>{if(a!==b)b.pause()}));
+const $=s=>document.querySelector(s),msg=$('#msg'),nochmal=$('#nochmal'),ziele=[...document.querySelectorAll('.ziel')];
+const stimmen=n=>n+(n===1?' Stimme':' Stimmen');
 async function poll(vote){
- buttons.forEach(b=>b.disabled=true);
+ ziele.forEach(b=>b.disabled=true);nochmal.hidden=true;if(vote)msg.textContent='Deine Wahl wird gezählt …';
  try{
- const r=await fetch('insel.php',vote?{method:'POST',headers:{'X-Evolia':'insel'},body:new URLSearchParams({vote})}:{cache:'no-store'});
- if(!r.ok)throw Error();
- const {votes,voted}=await r.json(),sum=votes.a+votes.b;
- if(!voted){msg.textContent='';buttons.forEach(b=>b.disabled=false);return}
- msg.textContent='Danke! Folge @playevolia für die Auswertung. '+sum+(sum===1?' Stimme':' Stimmen')+' insgesamt.';
- buttons.forEach(b=>{const n=votes[b.value],bar=document.createElement('meter');bar.max=sum||1;bar.value=n;bar.setAttribute('aria-label',b.textContent);b.replaceWith(bar,document.createTextNode(n+(n===1?' Stimme':' Stimmen')+' · '+Math.round(100*n/(sum||1))+' %'))})
- }catch{msg.textContent='Verbindung unterbrochen. Bitte lade die Seite erneut.'}
+  const r=await fetch('insel.php',vote?{method:'POST',headers:{'X-Evolia':'insel'},body:new URLSearchParams({vote})}:{cache:'no-store'});
+  if(!r.ok)throw Error();
+  const {votes,voted}=await r.json(),sum=votes.a+votes.b;
+  if(!voted){msg.textContent='Tippe die Insel an, die du zuerst erkunden möchtest.';ziele.forEach(b=>b.disabled=false);return}
+  msg.className='danke';msg.textContent='Danke! '+stimmen(sum)+' bisher. Die Auswertung folgt auf @playevolia.';document.body.className='fertig';
+  ziele.forEach(b=>{const n=votes[b.value],ersteP=Math.round(100*votes.a/(sum||1)),p=b.value==='a'||!sum?ersteP:100-ersteP,i=document.createElement('i'),balken=document.createElement('span');
+   b.classList.toggle('gewaehlt',b.value===vote);b.querySelector('span').textContent=(b.value===vote?'Deine Wahl · ':'')+p+' % · '+stimmen(n);
+   balken.className='balken';balken.setAttribute('aria-hidden','true');i.style.width='0';balken.append(i);b.append(balken);requestAnimationFrame(()=>requestAnimationFrame(()=>i.style.width=p+'%'))});
+ }catch{msg.textContent='Die Verbindung ist unterbrochen.';nochmal.hidden=false}
 }
-buttons.forEach(b=>b.onclick=()=>poll(b.value));poll();
+ziele.forEach(b=>b.onclick=()=>poll(b.value));nochmal.onclick=()=>poll();poll();
 </script></html>
