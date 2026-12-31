@@ -30,6 +30,7 @@ const APP_URSPRUNG = 'https://localhost';
 const ARTEN = ['fehler', 'unverstaendlich', 'idee', 'gefaellt', 'sonstiges'];
 const MAX_MELDUNG = 65536, MAX_BILD = 2097152, MAX_STAND = 1048576, MAX_GESAMT = 5368709120;
 const JE_STUNDE = 12, JE_TAG = 40;
+const ABSENDER = 'evolia@phi-link.de';
 
 function antworte(array $daten, int $code = 200): void {
     http_response_code($code);
@@ -83,6 +84,8 @@ function groesse(): int {
     return $n;
 }
 function einstellungen(): array { return (lies(ablage() . '/einstellungen.json') ?? []) + ['aufbewahrungTage' => 0, 'offen' => false]; }
+/** Die Adresse verlässt den Server nicht wieder. */
+function ohneAdresse(array $e): array { $e['email'] = ($e['email'] ?? '') !== ''; return $e; }
 function fristGilt(array $e): bool { return is_int($e['aufbewahrungTage']) && $e['aufbewahrungTage'] >= 1; }
 
 /** Zählt Versuche in einem gleitenden Fenster. Gibt false zurück, sobald die Grenze erreicht ist. */
@@ -128,6 +131,28 @@ function platz(): array {
     }
     return $aus;
 }
+/* ---------- Hinweis per E-Mail ---------- */
+
+/** Die Adresse steht nur in den privaten Einstellungen. Die E-Mail nennt eine Anzahl und nichts von den Testern. */
+function sendePost(string $an, int $zahl): bool {
+    $text = ($zahl === 1 ? 'Eine neue Rückmeldung' : "$zahl neue Rückmeldungen") . " aus dem EVOLIA-Test.\r\n\r\nSie wird automatisch abgeholt, sobald die Workstation läuft.\r\n";
+    $kopf = ['From' => 'EVOLIA <' . ABSENDER . '>', 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'Content-Transfer-Encoding' => 'base64', 'Auto-Submitted' => 'auto-generated'];
+    $betreff = '=?UTF-8?B?' . base64_encode('EVOLIA: neue Rückmeldung') . '?='; $rumpf = chunk_split(base64_encode($text));
+    $probe = getenv('EVOLIA_FEEDBACK_POST');
+    if ($probe) return file_put_contents($probe, json_encode(['an' => $an, 'text' => $text, 'kopf' => $kopf]) . "\n", FILE_APPEND) !== false;
+    return function_exists('mail') && @mail($an, $betreff, $rumpf, $kopf, '-f' . ABSENDER);
+}
+/** Die erste Meldung löst sofort eine E-Mail aus, weitere sammeln sich eine Stunde lang. Scheitert der Versand, folgt nach zehn Minuten ein neuer Versuch. Eine Meldung geht dadurch nie verloren. */
+function hinweis(int $neu = 0): void {
+    $an = einstellungen()['email'] ?? ''; if ($an === '') return;
+    $f = ablage() . '/post.json'; $p = (lies($f) ?? []) + ['offen' => 0, 'zuletzt' => 0, 'versuch' => 0];
+    if (!$neu && !$p['offen']) return;
+    $p['offen'] += $neu; $jetzt = time();
+    if ($p['zuletzt'] <= $jetzt - 3600 && $p['versuch'] <= $jetzt - 600) {
+        if (sendePost($an, $p['offen'])) { $p['offen'] = 0; $p['zuletzt'] = $jetzt; $p['versuch'] = 0; } else { $p['versuch'] = $jetzt; error_log('EVOLIA Feedback: E-Mail nicht angenommen'); }
+    } elseif (!$neu) return;
+    sichere($f, $p);
+}
 function leereOrdner(): void { foreach (array_merge(glob(ablage() . '/meldungen/*/*', GLOB_ONLYDIR) ?: [], glob(ablage() . '/meldungen/*', GLOB_ONLYDIR) ?: []) as $o) @rmdir($o); }
 
 /* ---------- Weg der App ---------- */
@@ -156,7 +181,7 @@ function anmelden(): void {
     if (!$e || $e['bis'] < time() || (isset($e['zugang']) && !hash_equals($e['zugang'], $hash))) fehler(403, 'code');
     if (!isset($e['zugang'])) {
         do $testId = 'T-' . strtoupper(bin2hex(random_bytes(4))); while (is_file(ablage() . "/zugaenge/$testId.json"));
-        sichere(ablage() . "/zugaenge/$testId.json", ['testId' => $testId, 'zugang' => $hash, 'einladung' => $e['nr'], 'seit' => time(), 'zuletzt' => null, 'meldungen' => 0, 'widerrufen' => null]);
+        sichere(ablage() . "/zugaenge/$testId.json", ['testId' => $testId, 'zugang' => $hash, 'einladung' => $e['nr'], 'seit' => time(), 'zuletzt' => null, 'meldungen' => 0, 'widerrufen' => null, 'probe' => !empty($e['probe'])]);
         $e['zugang'] = $hash; $e['testId'] = $testId;
         sichere($datei, $e);
     }
@@ -214,6 +239,8 @@ function melden(): void {
     sichere(ablage() . "/ids/$id.json", ['testId' => $testId, 'zeit' => time(), 'pfad' => $pfad]);
     $zugang['zuletzt'] = time(); $zugang['meldungen']++;
     sichere(ablage() . "/zugaenge/$testId.json", $zugang);
+    // Technische Prüfungen melden sich nicht per E-Mail.
+    if (empty($zugang['probe'])) hinweis(1);
     antworte(['ok' => true, 'id' => $id, 'doppelt' => false], 201);
 }
 
@@ -233,7 +260,7 @@ function auftrag(): array {
 function lage(): array {
     $w = oeffentlich(); $orte = [];
     for ($p = $w, $i = 0; $i < 4 && $p !== '/' && $p !== '.'; $p = dirname($p), $i++) $orte[] = ['pfad' => $p, 'lesbar' => @is_readable($p), 'beschreibbar' => @is_writable($p), 'webordner' => array_values(array_filter(['httpdocs', 'httpsdocs', 'logs', 'private', '.htaccess', 'index.php', 'index.html'], fn($n) => @file_exists("$p/$n")))];
-    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'frei' => @disk_free_space($w) ?: null];
+    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'mail' => function_exists('mail') && ini_get('sendmail_path') !== '', 'frei' => @disk_free_space($w) ?: null];
 }
 function verwalte(array $a): void {
     $d = is_array($a['daten'] ?? null) ? $a['daten'] : [];
@@ -246,14 +273,18 @@ function verwalte(array $a): void {
     switch ($a['aktion']) {
         case 'stand':
             $n = 0; foreach (alle('ids') as $f) if (!empty(lies($f)['pfad'])) $n++;
-            antworte(['ok' => true, 'einstellungen' => einstellungen(), 'meldungen' => $n, 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
+            antworte(['ok' => true, 'einstellungen' => ohneAdresse(einstellungen()), 'meldungen' => $n, 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
         case 'einstellen':
             $e = einstellungen();
             if (isset($d['aufbewahrungTage'])) { if (!is_int($d['aufbewahrungTage']) || $d['aufbewahrungTage'] < 0 || $d['aufbewahrungTage'] > 365) fehler(422, 'aufbewahrungTage'); $e['aufbewahrungTage'] = $d['aufbewahrungTage']; }
+            if (is_string($d['email'] ?? null)) { if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) fehler(422, 'email'); $e['email'] = $d['email']; }
             if (isset($d['offen'])) $e['offen'] = $d['offen'] === true;
             if ($e['offen'] && !fristGilt($e)) fehler(422, 'loeschfrist');
             sichere(ablage() . '/einstellungen.json', $e);
-            antworte(['ok' => true, 'einstellungen' => $e]);
+            antworte(['ok' => true, 'einstellungen' => ohneAdresse($e)]);
+        case 'posttest':
+            $an = einstellungen()['email'] ?? ''; if ($an === '') fehler(422, 'email');
+            antworte(['ok' => true, 'angenommen' => sendePost($an, 1)]);
         case 'einladen':
             // Ohne 0, O, 1, I und L, damit niemand den Code falsch abtippt.
             $zeichen = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = '';
@@ -261,7 +292,7 @@ function verwalte(array $a): void {
             $z = lies(ablage() . '/zaehler.json') ?? ['nr' => 0]; $z['nr']++;
             sichere(ablage() . '/zaehler.json', $z);
             $tage = min(60, max(1, (int) ($d['tage'] ?? 14))); $nr = sprintf('E-%02d', $z['nr']);
-            sichere(ablage() . '/einladungen/' . hash('sha256', $code) . '.json', ['nr' => $nr, 'bis' => time() + $tage * 86400]);
+            sichere(ablage() . '/einladungen/' . hash('sha256', $code) . '.json', ['nr' => $nr, 'bis' => time() + $tage * 86400, 'probe' => ($d['probe'] ?? false) === true]);
             antworte(['ok' => true, 'nr' => $nr, 'code' => implode('-', str_split($code, 4)), 'bis' => gmdate('c', time() + $tage * 86400)]);
         case 'zugaenge':
             $ohne = function (string $f): array { $x = lies($f) ?? []; unset($x['zugang']); return $x; };
@@ -309,6 +340,7 @@ function verwalte(array $a): void {
 /* ---------- Eingang ---------- */
 
 raeumeTaeglichAuf();
+if (is_file(ablage() . '/post.json')) { sperre(); hinweis(); }
 $ursprung = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($ursprung === APP_URSPRUNG) { header('Access-Control-Allow-Origin: ' . APP_URSPRUNG); header('Vary: Origin'); }
 elseif ($ursprung !== '') fehler(403, 'ursprung');
