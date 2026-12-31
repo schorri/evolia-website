@@ -155,7 +155,7 @@ function schickeDatei(string $pfad, string $typ, array $kopf = []): void {
 function merkePost(string $name, array $d): void { sichere(testablage() . "/post/$name.json", $d + ['versuch' => 0, 'mal' => 0]); }
 function einladungBrief(array $t, string $code): array {
     $apk = aktuelle('apk'); $web = aktuelle('web'); $bis = datum($t['bis']); $los = [];
-    if ($apk) $los[] = ['Android-App', 'Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.' . (appVerbindet() ? ' Tippe in der App einmal auf „App verbinden“.' : '')];
+    if ($apk) $los[] = ['Android-App', 'Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.' . (appVerbindet() ? ' Auf dem Titelbild der App steht dann „App verbinden“. Damit verknüpfst du sie mit deiner Testseite.' : '')];
     if ($web) $los[] = ['Webdemo', 'Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Tippe auf der Testseite auf „Webdemo starten“.'];
     $los[] = ['Deine Rückmeldung', 'Tippe im Spiel auf die kleine Sprechblase oben rechts.'];
     $brief = [['titel', 'Du bist dabei!'], ['text', 'Dein Platz im geschlossenen Test von EVOLIA ist frei. Schön, dass du mitmachst.'], ['knopf', 'Deine Testseite', 'Zur Testseite', TESTEN . "?e={$t['kennung']}"],
