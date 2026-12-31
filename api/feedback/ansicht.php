@@ -11,7 +11,6 @@ if (!defined('EVOLIA_FEEDBACK')) { http_response_code(404); exit; }
 const KEKS = 'evolia_feedback', CODE_SEKUNDEN = 1800, ANSICHT_TAGE = 90;
 const NAMEN = ['fehler' => 'Fehler', 'unverstaendlich' => 'Unverständlich', 'idee' => 'Idee', 'gefaellt' => 'Gefällt mir', 'sonstiges' => 'Sonstiges'];
 
-function h($w): string { return htmlspecialchars((string) $w, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function zeitpunkt(string $z): string { try { return (new DateTime($z))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('d.m.Y, H:i') . ' Uhr'; } catch (Throwable $e) { return ''; } }
 function seite(string $titel, string $inhalt, int $code = 200): void {
     $einmal = base64_encode(random_bytes(16));

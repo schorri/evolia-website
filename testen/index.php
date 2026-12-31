@@ -1,0 +1,126 @@
+<?php
+declare(strict_types=1);
+/*
+ * EVOLIA · Seite für Tester: Adresse bestätigen, anmelden, Testfassungen laden, Daten löschen.
+ *
+ * Es gibt nur einen Weg hinein: Adresse eingeben, Code aus der E-Mail eintragen. Beim ersten Mal wird daraus eine Anfrage, über die schorri entscheidet.
+ * Zugelassene Tester sehen danach ihre Fassungen. In keinem Link steckt ein Zugang, kein Seitenaufruf ändert etwas.
+ */
+define('EVOLIA', true);
+require __DIR__ . '/../api/gemeinsam.php';
+require __DIR__ . '/../api/tester.php';
+
+const GLEICH = 'Wir haben dir einen Code geschickt, wenn diese Adresse zum Test gehört oder die Anmeldung offen ist. Das kann ein paar Minuten dauern, schau auch im Spam-Ordner nach. Mehr als vier Codes in einer Stunde verschicken wir nicht.';
+
+/** Woher die Eingabe stammt: aus dem persönlichen Link oder aus dem Formular. Der Link zeigt die Adresse nie an. */
+function wer(): array {
+    $k = $_POST['e'] ?? $_GET['e'] ?? ''; if ($t = testerZurKennung($k)) return [$t['id'], $t['email'], $k];
+    $a = reineAdresse(is_string($_POST['adresse'] ?? null) ? $_POST['adresse'] : ''); return $a === '' ? ['', '', ''] : [testerId($a), $a, ''];
+}
+function versteckt(string $adresse, string $kennung): string { return $kennung !== '' ? '<input type="hidden" name="e" value="' . h($kennung) . '">' : '<input type="hidden" name="adresse" value="' . h($adresse) . '">'; }
+
+function start(string $hinweis = '', int $code = 200): void {
+    $offen = testeinstellungen()['anmeldungOffen'];
+    testseite('Testen', '<h1>EVOLIA testen</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '')
+        . '<p>' . ($offen ? 'Hilf mit, EVOLIA besser zu machen. Gib deine E-Mail-Adresse ein und bestätige sie mit einem Code. Danach entscheidet schorri über deine Anfrage.' : 'Der Test ist geschlossen, neue Anfragen nehmen wir gerade nicht an. Wenn du schon eingeladen bist, melde dich hier an.') . '</p>'
+        . '<form method="post" action="./"><label for="a">E-Mail-Adresse</label><input id="a" name="adresse" type="email" autocomplete="email" inputmode="email" maxlength="190" required><button name="aktion" value="code">Code schicken</button></form>'
+        . '<p class="leise">Wir nutzen die Adresse nur für diesen Test, nicht für Werbung. Speichern werden wir sie erst, wenn du sie bestätigst. Mehr dazu unter <a href="/datenschutz/#test">Datenschutz</a>.</p>', $code);
+}
+function codeseite(string $adresse, string $kennung, string $hinweis, bool $falsch = false): void {
+    testseite('Code eingeben', '<h1>Code eingeben</h1><p' . ($falsch ? ' class="karte hinweis" role="alert"' : '') . '>' . h($hinweis) . '</p><form method="post" action="./">' . versteckt($adresse, $kennung) . '<label for="c">Code aus der E-Mail</label><input class="code" id="c" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" required><button name="aktion" value="einloesen">Weiter</button></form>'
+        . '<form method="post" action="./">' . versteckt($adresse, $kennung) . '<button class="still" name="aktion" value="code">Neuen Code schicken</button></form>');
+}
+/** Der persönliche Link aus der Einladung, noch ohne Anmeldung. */
+function einladungsseite(array $t, string $kennung): void {
+    if ($t['lage'] !== 'zugelassen') start('Dieser Link gilt nicht mehr.');
+    $aus = '<h1>Willkommen beim Test</h1>';
+    if (!darfRein($t)) $aus .= '<p>Deine Einladung ist am ' . datum($t['bis']) . ' abgelaufen.</p>' . erneuern($kennung, !empty($t['wunsch']));
+    else $aus .= '<p>' . (empty($t['aktiv']) ? 'Deine Einladung gilt bis zum ' . datum($t['bis']) . '. ' : '') . 'Zur Sicherheit schicken wir dir einen kurzen Code an die Adresse, unter der du eingeladen bist.</p><form method="post" action="./">' . versteckt('', $kennung) . '<button name="aktion" value="code">Code schicken</button></form>';
+    testseite('Einladung', $aus);
+}
+function erneuern(string $kennung, bool $schon): string { return $schon ? '<p class="karte">Deine Bitte um eine neue Einladung liegt bei schorri. Du bekommst eine E-Mail.</p>' : '<form method="post" action="./">' . versteckt('', $kennung) . '<button name="aktion" value="erneuern">Um eine neue Einladung bitten</button></form>'; }
+
+function fordereCodeAn(): void {
+    [$id, $an, $kennung] = wer(); if ($id === '') start('Bitte gib eine gültige E-Mail-Adresse ein.', 422);
+    // Unbekannte Adressen bekommen nur Post, solange die Anmeldung offen ist. Die Antwort verrät den Unterschied nicht.
+    if (tester($id) || (testeinstellungen()['anmeldungOffen'] && count(array_filter(alleTester(), fn($t) => $t['lage'] === 'offen')) < MAX_OFFEN)) schickeCode('codes', $id, $an, 'dein Anmeldecode', 'Gib ihn auf der EVOLIA-Testseite ein.');
+    codeseite($kennung === '' ? $an : '', $kennung, GLEICH);
+}
+function loeseCodeEin(): void {
+    [$id, $an, $kennung] = wer(); if ($id === '') start('Bitte gib eine gültige E-Mail-Adresse ein.', 422);
+    $e = pruefeCode('codes', $id, feld('code', 40));
+    if ($e !== 'richtig') codeseite($kennung === '' ? $an : '', $kennung, $e === 'falsch' ? 'Der Code stimmt nicht.' : 'Der Code gilt nicht mehr. Lass dir einen neuen schicken.', true);
+    $t = tester($id);
+    if (!$t) {
+        if (!testeinstellungen()['anmeldungOffen']) start('Die Anmeldung ist inzwischen geschlossen.');
+        $t = ['id' => $id, 'email' => $an, 'lage' => 'offen', 'beantragt' => time()]; sichereTester($t); meldeAntrag(); verschickeWartendes();
+    }
+    if (darfRein($t)) {
+        $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); beginneSitzung('sitzungen', KEKS_TESTER, '/', SITZUNG_TAGE, ['tester' => $id]); header('Location: ./', true, 303); exit;
+    }
+    if ($t['lage'] === 'zugelassen' && empty($t['kennung'])) testseite('Zugelassen', '<h1>Du bist dabei</h1><p>schorri hat dich zugelassen. Sobald die erste Testfassung bereitliegt, bekommst du eine E-Mail mit deinem Zugang.</p>');
+    if ($t['lage'] === 'zugelassen') testseite('Einladung abgelaufen', '<h1>Einladung abgelaufen</h1><p>Deine Einladung galt bis zum ' . datum($t['bis']) . '.</p>' . erneuern($t['kennung'], !empty($t['wunsch'])));
+    if ($t['lage'] === 'offen') testseite('Anfrage angekommen', '<h1>Danke, deine Adresse ist bestätigt</h1><p>schorri sieht sich deine Anfrage an. Wenn du dabei bist, bekommst du eine E-Mail mit deinem Zugang. Bis dahin musst du nichts tun.</p><p class="leise">Deine Anfrage vom ' . datum($t['beantragt']) . ' bleibt höchstens ' . FRIST_OFFEN . ' Tage gespeichert.</p>');
+    testseite('Kein Zugang', '<h1>Kein Zugang</h1><p>' . ($t['lage'] === 'abgelehnt' ? 'Im Moment ist für dich leider kein Platz im Test.' : 'Dein Zugang zum Test wurde beendet.') . '</p>');
+}
+
+/* ---------- Testseite nach der Anmeldung ---------- */
+
+function groesseText(int $b): string { return number_format($b / 1048576, 1, ',', '.') . ' MB'; }
+function neues(array $f): string { return $f['aenderungen'] ? '<p><b>Neu darin</b></p><ul>' . implode('', array_map(fn($x) => '<li>' . h($x) . '</li>', $f['aenderungen'])) . '</ul>' : ''; }
+function apkKarte(array $f): string {
+    return '<section class="karte"><h2>Android-App</h2><p class="leise">Version ' . h($f['version']) . ' · ' . datum($f['datum']) . ' · ' . groesseText($f['dateien'][$f['start']]['bytes']) . ' · ab Android 12</p>' . neues($f) . '<a class="knopf" href="?datei=apk">App herunterladen</a>'
+        . '<details><summary>So installierst du sie</summary><ol><li>Tippe auf „App herunterladen“ und warte, bis der Download fertig ist.</li><li>Öffne die Datei über die Mitteilung oder die App „Dateien“ im Ordner „Downloads“.</li><li>Fragt dein Handy nach, erlaube deinem Browser einmalig, unbekannte Apps zu installieren.</li><li>Tippe auf „Installieren“. Meldet sich Google Play Protect, wähle „Weitere Details“ und „Trotzdem installieren“. Die Meldung kommt, weil diese Testfassung nicht aus dem Play Store stammt.</li></ol></details>'
+        . '<details><summary>So aktualisierst du sie</summary><p>Lade die neue Fassung und installiere sie über die vorhandene App. Dein Spielstand bleibt erhalten. <b>Lösche die alte App vorher nicht</b>, damit wäre auch dein Spielstand weg.</p></details>'
+        . '<details><summary>Prüfsumme</summary><p class="leise">SHA-256: ' . h($f['dateien'][$f['start']]['sha256']) . '</p></details></section>';
+}
+function webKarte(array $f): string {
+    return '<section class="karte"><h2>Webdemo</h2><p class="leise">Version ' . h($f['version']) . ' · ' . datum($f['datum']) . ' · für iPhone mit Safari und Android mit Chrome</p>' . neues($f) . '<a class="knopf" href="/test/">Webdemo starten</a>'
+        . '<details><summary>Gut zu wissen</summary><ul><li>Nichts zu installieren. Beim ersten Start lädt sie einige Megabyte, am besten im WLAN.</li><li>Halte das Handy hochkant. Der Ton beginnt mit deiner ersten Berührung.</li><li>Dein Spielstand liegt nur in diesem Browser. Ein privates Fenster oder das Löschen der Websitedaten entfernt ihn. Safari kann ihn löschen, wenn du die Seite länger nicht besuchst.</li><li>Webdemo und App haben getrennte Spielstände.</li></ul></details></section>';
+}
+function testerseite(array $t, string $hinweis = ''): void {
+    $apk = aktuelle('apk'); $web = aktuelle('web'); $iphone = preg_match('/iPhone|iPad|Macintosh/', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === 1; $karten = [$apk ? apkKarte($apk) : '', $web ? webKarte($web) : '']; if ($iphone) $karten = array_reverse($karten);
+    $alt = ''; foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) foreach (array_slice(fassungen()[$a], 1) as $f) $alt .= '<li>' . $n . ' ' . h($f['version']) . ', ' . datum($f['datum']) . ($f['aenderungen'] ? ': ' . h(implode(' ', $f['aenderungen'])) : '') . '</li>';
+    testseite('Deine Testseite', '<h1>Deine Testseite</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '') . (implode('', $karten) ?: '<p class="karte">Gerade liegt keine Testfassung bereit. Du bekommst eine E-Mail, sobald es losgeht.</p>')
+        . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p><p class="leise">' . ($apk ? (codeEingeloest($t) ? 'Dein Testcode für die App ist eingelöst.' : (($t['bis'] ?? 0) > time() ? 'Dein Testcode für die App steht in deiner Einladung und gilt bis zum ' . datum($t['bis']) . '. Der Download verbraucht ihn nicht.' : 'Dein Testcode für die App ist abgelaufen.')) : '') . ($web ? ' In der Webdemo brauchst du keinen Code.' : '') . '</p>'
+        . ($apk && !codeEingeloest($t) && ($t['bis'] ?? 0) <= time() ? erneuern($t['kennung'], !empty($t['wunsch'])) : '') . '</section>'
+        . ($alt !== '' ? '<details class="karte"><summary>Frühere Fassungen</summary><ul>' . $alt . '</ul></details>' : '')
+        . '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden">Teilnahme beenden und Daten löschen</button></form>');
+}
+function ladeApk(): void {
+    $f = aktuelle('apk'); $d = $f ? $f['dateien'][$f['start']] : null; if (!$d || !is_file(dateiZu($d['sha256']))) testseite('Nicht da', '<h1>Gerade liegt keine App bereit</h1><p><a href="./">Zurück zur Testseite</a></p>', 404);
+    schickeDatei(dateiZu($d['sha256']), 'application/vnd.android.package-archive', ['Content-Disposition' => 'attachment; filename="EVOLIA-' . $f['version'] . '.apk"', 'ETag' => '"' . $d['sha256'] . '"', 'Cache-Control' => 'private, no-store']);
+}
+
+/* ---------- Eingang ---------- */
+
+set_exception_handler(function (Throwable $e): void { error_log('EVOLIA Test: ' . get_class($e) . ' Zeile ' . $e->getLine()); testseite('Störung', '<h1>Das hat nicht geklappt</h1><p>Versuche es bitte in ein paar Minuten noch einmal.</p>', 500); });
+raeumeTaeglichAuf();
+$methode = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($methode === 'POST' && isset($_POST['auftrag'])) { require __DIR__ . '/../api/bereitstellen.php'; bereitstellen(); }
+$ich = angemeldeterTester();
+if ($methode === 'POST') {
+    if (!eigenerUrsprung()) testseite('Abgelehnt', '<h1>Das Formular kam von einer fremden Seite</h1><p><a href="./">Zur Testseite</a></p>', 403);
+    sperre();
+    switch ($_POST['aktion'] ?? '') {
+        case 'code': fordereCodeAn();
+        case 'einloesen': loeseCodeEin();
+        case 'erneuern':
+            $t = testerZurKennung($_POST['e'] ?? ''); if ($t && $t['lage'] === 'zugelassen' && empty($t['wunsch']) && ($t['bis'] ?? 0) <= time()) { $t['wunsch'] = true; sichereTester($t); meldeAntrag(); verschickeWartendes(); }
+            testseite('Bitte notiert', '<h1>Danke, wir haben es notiert</h1><p>Wenn schorri zustimmt, bekommst du eine neue Einladung per E-Mail.</p><p><a href="./">Zur Testseite</a></p>');
+        case 'abmelden': beendeSitzung('sitzungen', KEKS_TESTER, '/'); header('Location: ./', true, 303); exit;
+        case 'beenden': if (!$ich) start(); testseite('Daten löschen', '<h1>Teilnahme beenden?</h1><p>Wir löschen deine E-Mail-Adresse, deinen Zugang und alle Rückmeldungen, die noch auf dem Server liegen. Das lässt sich nicht rückgängig machen. Dein Spielstand auf dem Handy bleibt dir.</p><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden-ja">Ja, alles löschen</button></form><p><a class="knopf still" href="./">Nein, zurück</a></p>');
+        case 'beenden-ja': if (!$ich) start(); beendeSitzung('sitzungen', KEKS_TESTER, '/'); loescheAlles($ich['id']); testseite('Gelöscht', '<h1>Deine Daten sind gelöscht</h1><p>Danke, dass du dabei warst.</p>');
+    }
+    start('', 400);
+}
+if (!in_array($methode, ['GET', 'HEAD'], true)) { header('Allow: GET, HEAD, POST'); fehler(405, 'methode'); }
+if ($ich) {
+    if (($ich['zuletzt'] ?? 0) < time() - 86400) { sperre(); if ($neu = tester($ich['id'])) { $neu['zuletzt'] = time(); sichereTester($neu); } }
+    if (($_GET['datei'] ?? '') === 'apk') ladeApk();
+    testerseite($ich);
+}
+if (isset($_GET['datei'])) start('Bitte melde dich zuerst an.', 401);
+if (isset($_GET['demo'])) start('Die Webdemo ist nur für eingeladene Tester. Bitte melde dich an.', 401);
+if (($_GET['e'] ?? '') !== '') { if ($t = testerZurKennung($_GET['e'])) einladungsseite($t, $t['kennung']); start('Dieser Link gilt nicht mehr. Du kannst dich mit deiner Adresse anmelden.'); }
+start();
