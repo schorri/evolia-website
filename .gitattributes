@@ -2,3 +2,4 @@ marke/**/*.svg text eol=lf
 marke/**/*.css text eol=lf
 marke/**/*.txt text eol=lf
 marke/**/*.json text eol=lf
+api/** text eol=lf
