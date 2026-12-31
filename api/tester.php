@@ -158,11 +158,13 @@ function einladungBrief(array $t, string $code): array {
     if ($apk) $los[] = ['Android-App', 'Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.' . (appVerbindet() ? ' Tippe in der App einmal auf „App verbinden“.' : '')];
     if ($web) $los[] = ['Webdemo', 'Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Tippe auf der Testseite auf „Webdemo starten“.'];
     $los[] = ['Deine Rückmeldung', 'Tippe im Spiel auf die kleine Sprechblase oben rechts.'];
-    return [['titel', 'Du bist dabei!'], ['text', 'Dein Platz im geschlossenen Test von EVOLIA ist frei. Schön, dass du mitmachst.'], ['knopf', 'Deine Testseite', 'Zur Testseite', TESTEN . "?e={$t['kennung']}"],
+    $brief = [['titel', 'Du bist dabei!'], ['text', 'Dein Platz im geschlossenen Test von EVOLIA ist frei. Schön, dass du mitmachst.'], ['knopf', 'Deine Testseite', 'Zur Testseite', TESTEN . "?e={$t['kennung']}"],
         ['klein', "Der Link gilt bis zum $bis. Öffne ihn am besten in dem Browser, in dem du deine Adresse bestätigt hast, dann bist du gleich drin. Sonst schicken wir dir zur Sicherheit einen kurzen Anmeldecode."],
-        ['liste', 'So geht es los', $los], ['code', 'Dein persönlicher Testcode', $code],
-        ['klein', "Er gilt einmal und bis zum $bis. " . ($apk ? (appVerbindet() ? 'Du brauchst ihn nur, falls „App verbinden“ einmal nicht klappt.' : 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.' . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '')) : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')],
-        ['klein', 'Bitte gib Link, Code und App nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.']];
+        ['liste', 'So geht es los', $los]];
+    // Kann die App sich ohne Code verbinden, steht hier keiner. Als Ersatzweg zeigt ihn die Testseite.
+    if (!appVerbindet()) array_push($brief, ['code', 'Dein persönlicher Testcode', $code], ['klein', "Er gilt einmal und bis zum $bis. " . ($apk ? 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.' . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '') : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')]);
+    $brief[] = ['klein', 'Bitte gib ' . (appVerbindet() ? 'Link und App' : 'Link, Code und App') . ' nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.'];
+    return $brief;
 }
 function updateBrief(array $f, string $art): array {
     $app = $art === 'apk'; return array_merge([['titel', $app ? 'Neue Version der App' : 'Neue Version der Webdemo'], ['text', 'Für den EVOLIA-Test gibt es eine neue Fassung: ' . ($app ? 'Android-App' : 'Webdemo') . " {$f['version']}."]], $f['aenderungen'] ? [['liste', 'Neu darin', array_map(fn($x) => ['', $x], $f['aenderungen'])]] : [],
