@@ -87,6 +87,11 @@ function groesse(): int {
     return $n;
 }
 function einstellungen(): array { return (lies(ablage() . '/einstellungen.json') ?? []) + ['aufbewahrungTage' => 0, 'offen' => false]; }
+/** Woran es liegt, wenn eine E-Mail ausbleibt: Zeiten und Anzahlen, keine Adresse und kein Code. */
+function postlage(): array {
+    $codes = $zu = []; foreach (alle('ansicht') as $f) { $d = lies($f); if (strpos(basename($f), 'code-') === 0) $codes[] = ['bis' => date('c', $d['bis']), 'versuche' => $d['versuche']]; else $zu[] = date('c', $d['seit']); }
+    return ['hinweis' => lies(ablage() . '/post.json'), 'anforderungen' => array_map(fn($t) => date('c', $t), lies(ablage() . '/raten/' . hash('sha256', 'ansicht alle') . '.json') ?? []), 'offeneCodes' => $codes, 'anmeldungen' => $zu];
+}
 /** Die Adresse verlässt den Server nicht wieder. */
 function ohneAdresse(array $e): array { $e['email'] = ($e['email'] ?? '') !== ''; return $e; }
 function fristGilt(array $e): bool { return is_int($e['aufbewahrungTage']) && $e['aufbewahrungTage'] >= 1; }
@@ -265,7 +270,7 @@ function auftrag(): array {
 function lage(): array {
     $w = oeffentlich(); $orte = [];
     for ($p = $w, $i = 0; $i < 4 && $p !== '/' && $p !== '.'; $p = dirname($p), $i++) $orte[] = ['pfad' => $p, 'lesbar' => @is_readable($p), 'beschreibbar' => @is_writable($p), 'webordner' => array_values(array_filter(['httpdocs', 'httpsdocs', 'logs', 'private', '.htaccess', 'index.php', 'index.html'], fn($n) => @file_exists("$p/$n")))];
-    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'mail' => function_exists('mail') && ini_get('sendmail_path') !== '', 'frei' => @disk_free_space($w) ?: null];
+    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'mail' => function_exists('mail') && ini_get('sendmail_path') !== '', 'post' => postlage(), 'frei' => @disk_free_space($w) ?: null];
 }
 function verwalte(array $a): void {
     $d = is_array($a['daten'] ?? null) ? $a['daten'] : [];
