@@ -11,7 +11,6 @@ if (!defined('EVOLIA_FEEDBACK')) { http_response_code(404); exit; }
 const KEKS = 'evolia_feedback', CODE_SEKUNDEN = 1800, ANSICHT_TAGE = 90;
 const NAMEN = ['fehler' => 'Fehler', 'unverstaendlich' => 'Unverständlich', 'idee' => 'Idee', 'gefaellt' => 'Gefällt mir', 'sonstiges' => 'Sonstiges'];
 
-function h($w): string { return htmlspecialchars((string) $w, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function zeitpunkt(string $z): string { try { return (new DateTime($z))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('d.m.Y, H:i') . ' Uhr'; } catch (Throwable $e) { return ''; } }
 function seite(string $titel, string $inhalt, int $code = 200): void {
     $einmal = base64_encode(random_bytes(16));
@@ -46,7 +45,7 @@ function fordereCodeAn(): void {
         $k = bin2hex(random_bytes(32)); $c = null; $b = browser();
         if ($b && ($alt = lies(ablage() . "/ansicht/code-$b.json")) && $alt['bis'] > time() && $alt['versuche'] < 5) { $k = $_COOKIE[KEKS]; $c = $alt; }
         $z = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = ''; for ($i = 0; $i < 8; $i++) $code .= $z[random_int(0, strlen($z) - 1)];
-        if (sendePost($an, 'Anmeldecode', "Dein Code für die EVOLIA-Rückmeldungen: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\nEr gilt 30 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) {
+        if (sendePost($an, 'Anmeldecode', [['titel', 'Hier ist dein Code'], ['code', 'Dein Code für die EVOLIA-Rückmeldungen', substr($code, 0, 4) . '-' . substr($code, 4)], ['klein', 'Er gilt 30 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.']])) {
             sichere(ablage() . '/ansicht/code-' . hash('sha256', $k) . '.json', ['codes' => array_merge($c['codes'] ?? [], [hash('sha256', $code)]), 'bis' => time() + CODE_SEKUNDEN, 'versuche' => $c['versuche'] ?? 0]); keks($k, time() + CODE_SEKUNDEN);
         }
     }
@@ -97,6 +96,7 @@ function zeigeMeldung(array $m): void {
     }
     if (is_file(ablage() . "/meldungen/{$m['pfad']}/stand.json")) $aus .= '<p class="leise">Ein Spielstand liegt bei. Damit lässt sich die Szene auf der Workstation nachstellen.</p>';
     if (is_array($m['technik'] ?? null)) $aus .= '<details class="karte"><summary>Technische Angaben</summary>' . wert($m['technik']) . '</details>';
+    $aus .= '<p><a href="/testen/verwaltung/?meldungen=1#m-' . h($m['id']) . '">In der Verwaltung als hilfreich oder umgesetzt merken</a></p>';
     seite(NAMEN[$m['art']] ?? 'Rückmeldung', $aus);
 }
 
