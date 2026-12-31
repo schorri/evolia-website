@@ -130,8 +130,10 @@ function reinerCode(string $c): string { return (string) preg_replace('/[^0-9A-Z
 
 /* ---------- E-Mail ---------- */
 
-function sendePost(string $an, string $betreff, string $text): bool {
+/** `$antwortAn` muss vorher geprüft sein, etwa mit reineAdresse(). */
+function sendePost(string $an, string $betreff, string $text, string $antwortAn = ''): bool {
     $kopf = ['From' => 'EVOLIA <' . ABSENDER . '>', 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'Content-Transfer-Encoding' => 'base64', 'Auto-Submitted' => 'auto-generated'];
+    if ($antwortAn !== '') { $kopf['Reply-To'] = $antwortAn; unset($kopf['Auto-Submitted']); }
     $betreff = '=?UTF-8?B?' . base64_encode("EVOLIA: $betreff") . '?='; $rumpf = chunk_split(base64_encode($text));
     $probe = getenv('EVOLIA_FEEDBACK_POST');
     if ($probe) return file_put_contents($probe, json_encode(['an' => $an, 'text' => $text, 'kopf' => $kopf]) . "\n", FILE_APPEND) !== false;
