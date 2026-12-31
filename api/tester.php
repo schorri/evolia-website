@@ -84,8 +84,14 @@ function sitzung(string $ordner, string $keks): ?array {
     $s = lies(testablage() . "/$ordner/" . hash('sha256', $k) . '.json'); return $s && $s['bis'] > time() ? $s + ['datei' => hash('sha256', $k)] : null;
 }
 function beendeSitzung(string $ordner, string $keks, string $pfad): void { if ($s = sitzung($ordner, $keks)) @unlink(testablage() . "/$ordner/{$s['datei']}.json"); setcookie($keks, '', ['expires' => 1, 'path' => $pfad, 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); }
-/** Prüft bei jedem Aufruf auch den Stand des Testers. Eine Sperre wirkt deshalb sofort. */
-function angemeldeterTester(): ?array { $s = sitzung('sitzungen', KEKS_TESTER); $t = $s ? tester($s['tester'] ?? '') : null; return $t && darfRein($t) ? $t : null; }
+/** Wer in diesem Browser seine Adresse bestätigt hat, auch wenn schorri noch nicht entschieden hat. Zugang gibt das allein nicht. */
+function bestaetigterTester(): ?array { $s = sitzung('sitzungen', KEKS_TESTER); return $s ? tester($s['tester'] ?? '') : null; }
+/** Prüft bei jedem Aufruf auch den Stand des Testers. Eine Sperre wirkt deshalb sofort. Der erste Besuch nach der Freigabe braucht im selben Browser keinen zweiten Code. */
+function angemeldeterTester(): ?array {
+    $t = bestaetigterTester(); if (!$t || !darfRein($t)) return null;
+    if (empty($t['aktiv'])) { sperre(); $t = tester($t['id']); if (!$t || !darfRein($t)) return null; $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); }
+    return $t;
+}
 function beendeSitzungen(string $id): void { foreach (alleTest('sitzungen') as $f) if ((lies($f)['tester'] ?? '') === $id) @unlink($f); }
 
 /* ---------- Freigegebene Fassungen ---------- */
@@ -109,7 +115,8 @@ function schickeDatei(string $pfad, string $typ, array $kopf = []): void {
         if ($von > $bis || $von >= $n) { http_response_code(416); header("Content-Range: bytes */$n"); exit; }
         http_response_code(206); header("Content-Range: bytes $von-$bis/$n");
     }
-    while (ob_get_level()) ob_end_clean();
+    // Ein langer Download darf niemanden aufhalten.
+    sperre(false); while (ob_get_level()) ob_end_clean();
     @set_time_limit(0); header("Content-Type: $typ"); header('Accept-Ranges: bytes'); header('Content-Length: ' . ($bis - $von + 1)); foreach ($kopf as $k => $w) header("$k: $w");
     if (($_SERVER['REQUEST_METHOD'] ?? '') === 'HEAD') exit;
     $h = fopen($pfad, 'rb'); fseek($h, $von); for ($rest = $bis - $von + 1; $rest > 0 && !feof($h) && !connection_aborted(); $rest -= strlen($t)) { $t = (string) fread($h, min(262144, $rest)); if ($t === '') break; echo $t; flush(); }
@@ -121,7 +128,7 @@ function schickeDatei(string $pfad, string $typ, array $kopf = []): void {
 function merkePost(string $name, array $d): void { sichere(testablage() . "/post/$name.json", $d + ['versuch' => 0, 'mal' => 0]); }
 function einladungText(array $t, string $code): string {
     $apk = aktuelle('apk'); $web = aktuelle('web'); $bis = datum($t['bis']);
-    return "Hallo!\r\n\r\nDu bist beim geschlossenen Test von EVOLIA dabei.\r\n\r\nDeine Testseite: " . TESTEN . "?e={$t['kennung']}\r\nDer Link gilt bis zum $bis. Beim Öffnen schicken wir dir zur Sicherheit einen kurzen Anmeldecode.\r\n\r\n"
+    return "Hallo!\r\n\r\nDu bist beim geschlossenen Test von EVOLIA dabei.\r\n\r\nDeine Testseite: " . TESTEN . "?e={$t['kennung']}\r\nDer Link gilt bis zum $bis. Öffne ihn am besten in dem Browser, in dem du deine Adresse bestätigt hast, dann bist du gleich drin. Sonst schicken wir dir zur Sicherheit einen kurzen Anmeldecode.\r\n\r\n"
         . ($web ? "Webdemo: Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Öffne die Testseite auf deinem Handy und tippe auf „Webdemo starten“.\r\n\r\n" : '')
         . ($apk ? "Android-App: Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.\r\n\r\n" : '')
         . "Dein persönlicher Testcode: $code\r\nEr gilt einmal und bis zum $bis. " . ($apk ? 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.' . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '') : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')

@@ -57,13 +57,18 @@ function loeseCodeEin(): void {
         if (!testeinstellungen()['anmeldungOffen']) start('Die Anmeldung ist inzwischen geschlossen.');
         $t = ['id' => $id, 'email' => $an, 'lage' => 'offen', 'beantragt' => time()]; sichereTester($t); meldeAntrag(); verschickeWartendes();
     }
-    if (darfRein($t)) {
-        $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); beginneSitzung('sitzungen', KEKS_TESTER, '/', SITZUNG_TAGE, ['tester' => $id]); header('Location: ./', true, 303); exit;
-    }
-    if ($t['lage'] === 'zugelassen' && empty($t['kennung'])) testseite('Zugelassen', '<h1>Du bist dabei</h1><p>schorri hat dich zugelassen. Sobald die erste Testfassung bereitliegt, bekommst du eine E-Mail mit deinem Zugang.</p>');
-    if ($t['lage'] === 'zugelassen') testseite('Einladung abgelaufen', '<h1>Einladung abgelaufen</h1><p>Deine Einladung galt bis zum ' . datum($t['bis']) . '.</p>' . erneuern($t['kennung'], !empty($t['wunsch'])));
-    if ($t['lage'] === 'offen') testseite('Anfrage angekommen', '<h1>Danke, deine Adresse ist bestätigt</h1><p>schorri sieht sich deine Anfrage an. Wenn du dabei bist, bekommst du eine E-Mail mit deinem Zugang. Bis dahin musst du nichts tun.</p><p class="leise">Deine Anfrage vom ' . datum($t['beantragt']) . ' bleibt höchstens ' . FRIST_OFFEN . ' Tage gespeichert.</p>');
-    testseite('Kein Zugang', '<h1>Kein Zugang</h1><p>' . ($t['lage'] === 'abgelehnt' ? 'Im Moment ist für dich leider kein Platz im Test.' : 'Dein Zugang zum Test wurde beendet.') . '</p>');
+    // Der Browser merkt sich die bestätigte Adresse schon jetzt. Hinein kommt er erst mit der Freigabe, dann aber ohne zweiten Code.
+    if (in_array($t['lage'], ['offen', 'zugelassen'], true)) beginneSitzung('sitzungen', KEKS_TESTER, '/', SITZUNG_TAGE, ['tester' => $id]);
+    if (darfRein($t)) { $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); header('Location: ./', true, 303); exit; }
+    standseite($t);
+}
+/** Für alle, die ihre Adresse bestätigt haben, aber nicht oder nicht mehr hineinkommen. */
+function standseite(array $t, int $code = 200): void {
+    $ab = '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form>';
+    if ($t['lage'] === 'zugelassen' && empty($t['kennung'])) testseite('Zugelassen', '<h1>Du bist dabei</h1><p>schorri hat dich zugelassen. Sobald die erste Testfassung bereitliegt, bekommst du eine E-Mail mit deinem Zugang.</p>' . $ab, $code);
+    if ($t['lage'] === 'zugelassen') testseite('Einladung abgelaufen', '<h1>Einladung abgelaufen</h1><p>Deine Einladung galt bis zum ' . datum($t['bis']) . '.</p>' . erneuern($t['kennung'], !empty($t['wunsch'])) . $ab, $code);
+    if ($t['lage'] === 'offen') testseite('Anfrage angekommen', '<h1>Danke, deine Adresse ist bestätigt</h1><p>schorri sieht sich deine Anfrage an. Wenn du dabei bist, bekommst du eine E-Mail mit deinem Zugang. Öffne diese Seite danach wieder in diesem Browser, dann brauchst du keinen neuen Code.</p><p class="leise">Deine Anfrage vom ' . datum($t['beantragt']) . ' bleibt höchstens ' . FRIST_OFFEN . ' Tage gespeichert.</p>' . $ab, $code);
+    testseite('Kein Zugang', '<h1>Kein Zugang</h1><p>' . ($t['lage'] === 'abgelehnt' ? 'Im Moment ist für dich leider kein Platz im Test.' : 'Dein Zugang zum Test wurde beendet.') . '</p>', $code);
 }
 
 /* ---------- Testseite nach der Anmeldung ---------- */
@@ -135,6 +140,8 @@ if ($ich) {
     if (($_GET['datei'] ?? '') === 'apk') ladeApk();
     testerseite($ich);
 }
+// Wer schon bestätigt ist, sieht den Stand seiner Anfrage. Der Link aus der Einladung einer anderen Adresse geht vor.
+if (($wartet = bestaetigterTester()) && (!($fremd = testerZurKennung($_GET['e'] ?? '')) || $fremd['id'] === $wartet['id'])) standseite($wartet, isset($_GET['datei']) || isset($_GET['demo']) ? 401 : 200);
 if (isset($_GET['datei'])) start('Bitte melde dich zuerst an.', 401);
 if (isset($_GET['demo'])) start('Die Webdemo ist nur für eingeladene Tester. Bitte melde dich an.', 401);
 if (($_GET['e'] ?? '') !== '') { if ($t = testerZurKennung($_GET['e'])) einladungsseite($t, $t['kennung']); start('Dieser Link gilt nicht mehr. Du kannst dich mit deiner Adresse anmelden.'); }

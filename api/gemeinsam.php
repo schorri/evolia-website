@@ -49,8 +49,9 @@ function ablage(): string {
 }
 function oeffentlich(): string { return rtrim((string) (realpath((string) $_SERVER['DOCUMENT_ROOT']) ?: $_SERVER['DOCUMENT_ROOT']), '/'); }
 /** Eine Anfrage nach der anderen. Die Sperre endet mit der Anfrage. */
-function sperre(): void {
+function sperre(bool $an = true): void {
     static $s = null;
+    if (!$an) { if ($s) { flock($s, LOCK_UN); fclose($s); $s = null; } return; }
     if ($s) return;
     $s = fopen(ablage() . '/sperre', 'c');
     if (!$s || !flock($s, LOCK_EX)) fehler(503, 'ablage');
