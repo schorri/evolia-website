@@ -96,6 +96,7 @@ function zeigeMeldung(array $m): void {
     }
     if (is_file(ablage() . "/meldungen/{$m['pfad']}/stand.json")) $aus .= '<p class="leise">Ein Spielstand liegt bei. Damit lässt sich die Szene auf der Workstation nachstellen.</p>';
     if (is_array($m['technik'] ?? null)) $aus .= '<details class="karte"><summary>Technische Angaben</summary>' . wert($m['technik']) . '</details>';
+    $aus .= '<p><a href="/testen/verwaltung/?meldungen=1#m-' . h($m['id']) . '">In der Verwaltung als hilfreich oder umgesetzt merken</a></p>';
     seite(NAMEN[$m['art']] ?? 'Rückmeldung', $aus);
 }
 

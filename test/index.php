@@ -11,7 +11,7 @@ declare(strict_types=1);
 define('EVOLIA', true);
 require __DIR__ . '/../api/gemeinsam.php';
 require __DIR__ . '/../api/tester.php';
-const TYPEN = ['html' => 'text/html; charset=utf-8', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'json' => 'application/json', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'woff2' => 'font/woff2', 'glb' => 'model/gltf-binary', 'ogg' => 'audio/ogg', 'm4a' => 'audio/mp4', 'txt' => 'text/plain; charset=utf-8', 'wasm' => 'application/wasm'];
+const TYPEN = ['html' => 'text/html; charset=utf-8', 'js' => 'text/javascript; charset=utf-8', 'css' => 'text/css; charset=utf-8', 'json' => 'application/json', 'svg' => 'image/svg+xml', 'png' => 'image/png', 'jpg' => 'image/jpeg', 'webp' => 'image/webp', 'woff2' => 'font/woff2', 'glb' => 'model/gltf-binary', 'ogg' => 'audio/ogg', 'flac' => 'audio/flac', 'm4a' => 'audio/mp4', 'txt' => 'text/plain; charset=utf-8', 'wasm' => 'application/wasm'];
 
 $methode = $_SERVER['REQUEST_METHOD'] ?? ''; if (!in_array($methode, ['GET', 'HEAD'], true)) { header('Allow: GET, HEAD'); fehler(405, 'methode'); }
 $name = $_GET['d'] ?? null; $web = fassungen()['web'];

@@ -24,7 +24,7 @@ function knopf(array $s, string $aktion, string $text, string $klasse = '', arra
 }
 function frage(array $s, string $titel, string $satz, string $aktion, string $ja, array $dazu, string $klasse = 'gefahr'): void { testseite($titel, '<h1>' . h($titel) . '</h1><p>' . h($satz) . '</p>' . knopf($s, $aktion, $ja, $klasse, $dazu) . '<p><a class="knopf still" href="./">Abbrechen</a></p>'); }
 function zurueck(string $was): void { header('Location: ./?' . http_build_query(['fertig' => $was]), true, 303); exit; }
-const FERTIG = ['zu' => 'Freigegeben. Die Einladung geht hinaus, sobald eine Testfassung bereitliegt.', 'ab' => 'Abgelehnt. Es ging keine E-Mail hinaus.', 'neu' => 'Neue Einladung ist unterwegs. Der bisherige offene Code gilt nicht mehr.', 'sperre' => 'Zugang beendet. Anmeldung, Download, Webdemo und Rückmeldungen sind gesperrt.', 'weg' => 'Alles zu dieser Person ist gelöscht.', 'schon' => 'Das war schon erledigt.', 'auf' => 'Die Anmeldung ist offen.', 'zu-an' => 'Die Anmeldung ist geschlossen.', 'post' => 'Neuer Versandversuch gestartet.', 'info' => 'Die Tester werden informiert.'];
+const FERTIG = ['zu' => 'Freigegeben. Die Einladung geht hinaus, sobald eine Testfassung bereitliegt.', 'ab' => 'Abgelehnt. Es ging keine E-Mail hinaus.', 'neu' => 'Neue Einladung ist unterwegs. Der bisherige offene Code gilt nicht mehr.', 'sperre' => 'Zugang beendet. Anmeldung, Download, Webdemo und Rückmeldungen sind gesperrt.', 'weg' => 'Alles zu dieser Person ist gelöscht.', 'schon' => 'Das war schon erledigt.', 'auf' => 'Die Anmeldung ist offen.', 'zu-an' => 'Die Anmeldung ist geschlossen.', 'post' => 'Neuer Versandversuch gestartet.', 'info' => 'Die Tester werden informiert.', 'dank' => 'Gemerkt. Die Zählung bleibt auch, wenn die Meldung nach der Löschfrist verschwindet.', 'undank' => 'Zurückgenommen.'];
 
 function anzeigeLage(array $t): string {
     $p = lies(testablage() . "/post/einladung-{$t['id']}.json");
@@ -32,6 +32,25 @@ function anzeigeLage(array $t): string {
     if (!empty($t['wunsch'])) return 'Bittet um eine neue Einladung.';
     $aus = !empty($t['eingeladen']) ? 'Eingeladen am ' . datum($t['eingeladen']) : 'Noch nicht eingeladen';
     return $aus . (!empty($t['aktiv']) ? ', angemeldet, zuletzt da am ' . datum($t['zuletzt'] ?? $t['eingeladen']) . '.' : (($t['bis'] ?? 0) > time() ? ', gilt bis ' . datum($t['bis']) . ', noch nicht angemeldet.' : ', abgelaufen.')) . (codeEingeloest($t) ? ' App-Code eingelöst.' : '');
+}
+function dankText(array $t): string { $h = hilfreiche($t); $u = umgesetzte($t); $n = $t['name'] ?? ''; return trim(($h ? "$h hilfreich" . ($u ? ", $u umgesetzt" : '') . '. ' : '') . ($n !== '' ? "Abspann: „{$n}“." : ($u ? 'Kein Name für den Abspann hinterlegt.' : ''))); }
+/** Rückmeldungen zum Einordnen. Text und Name stammen von Testern und stehen hier nur als Inhalt. */
+function meldungsseite(array $s): void {
+    $l = meldungenZumDank(); $namen = ['fehler' => 'Fehler', 'unverstaendlich' => 'Unverständlich', 'idee' => 'Idee', 'gefaellt' => 'Gefällt mir', 'sonstiges' => 'Sonstiges'];
+    $aus = '<p><a href="./">Zur Übersicht</a></p><h1>Hilfreiche Rückmeldungen</h1>' . (isset(FERTIG[$_GET['fertig'] ?? '']) ? '<p class="karte hinweis" role="status">' . h(FERTIG[$_GET['fertig']]) . '</p>' : '') . '<p>Drei hilfreiche Rückmeldungen bringen einen der ' . DANK_PLAETZE . ' Plätze für die Vollversion. „Umgesetzt“ zählt auch als hilfreich und steht für die Nennung im Abspann.</p>' . ($l ? '' : '<p class="leise">Gerade liegt keine Rückmeldung auf dem Server.</p>');
+    foreach ($l as $m) {
+        $t = $m['tester']; $h = isset($t['dank']['hilfreich'][$m['id']]); $u = isset($t['dank']['umgesetzt'][$m['id']]); $id = ['meldung' => $m['id']];
+        $kurz = preg_match('/^.{0,400}/us', $m['text'], $k) ? $k[0] : ''; if (strlen($kurz) < strlen($m['text'])) $kurz .= ' …';
+        $aus .= '<section class="karte' . ($h ? ' hinweis' : '') . '" id="m-' . h($m['id']) . '"><b>' . h($namen[$m['art']] ?? $m['art']) . '</b> <small>' . datum($m['zeit'], true) . ($u ? ' · umgesetzt' : ($h ? ' · hilfreich' : '')) . '</small><p>' . h($kurz !== '' ? $kurz : 'Ohne Text') . '</p><small>' . h($t ? $t['email'] : 'Ohne zugehörigen Tester') . '</small> · <small><a href="/api/feedback/?m=' . h($m['id']) . '">Ganz ansehen</a></small>'
+            . ($t ? '<div class="reihe">' . knopf($s, $h ? 'dank-hilfreich-weg' : 'dank-hilfreich', $h ? 'Nicht hilfreich' : 'Hilfreich', $h ? 'still' : '', $id) . knopf($s, $u ? 'dank-umgesetzt-weg' : 'dank-umgesetzt', $u ? 'Nicht umgesetzt' : 'Umgesetzt', 'still', $id) . '</div>' : '') . '</section>';
+    }
+    testseite('Hilfreiche Rückmeldungen', $aus);
+}
+function dankteil(): string {
+    $l = dankliste(); $genannt = array_filter(alleTester(), fn($t) => $t['lage'] === 'zugelassen' && umgesetzte($t) && !empty($t['name'])); $aus = '<h2>Dank für Tester</h2><section class="karte"><p><b>' . min(DANK_PLAETZE, count($l)) . ' von ' . DANK_PLAETZE . '</b> Plätzen für die Vollversion sind vergeben.</p>';
+    if ($l) { $aus .= '<ol>'; foreach ($l as $n => $t) $aus .= '<li>' . h($t['email']) . ' <small>seit ' . datum((int) dankSeit($t), true) . ($n >= DANK_PLAETZE ? ', nachrückend' : '') . '</small></li>'; $aus .= '</ol>'; }
+    if ($genannt) $aus .= '<p>Für den Abspann: ' . h(implode(', ', array_map(fn($t) => $t['name'], $genannt))) . '</p>';
+    return $aus . '<a class="knopf still" href="?meldungen=1">Rückmeldungen einordnen</a></section>';
 }
 function uebersicht(array $s): void {
     $alle = alleTester(); usort($alle, fn($a, $b) => ($b['beantragt'] ?? 0) <=> ($a['beantragt'] ?? 0)); $nach = fn(string $l) => array_values(array_filter($alle, fn($t) => $t['lage'] === $l));
@@ -42,9 +61,9 @@ function uebersicht(array $s): void {
     $aus .= '<h2>Offene Anfragen</h2>' . ($offen ? '' : '<p class="leise">Gerade keine.</p>');
     foreach ($offen as $t) $aus .= '<section class="karte"><b>' . h($t['email']) . '</b><br><small>bestätigt am ' . datum($t['beantragt'], true) . '</small><div class="reihe">' . knopf($s, 'zulassen', 'Freigeben', '', $id($t)) . knopf($s, 'ablehnen', 'Ablehnen', 'still', $id($t)) . '</div></section>';
     $aus .= '<h2>Freigegeben</h2>' . ($zu ? '' : '<p class="leise">Noch niemand.</p>');
-    foreach ($zu as $t) $aus .= '<section class="karte' . (!empty($t['wunsch']) ? ' hinweis' : '') . '"><b>' . h($t['email']) . '</b><br><small>' . h(anzeigeLage($t)) . '</small><div class="reihe">' . knopf($s, 'neu', 'Neu einladen', 'still', $id($t)) . knopf($s, 'sperren', 'Sperren', 'gefahr', $id($t)) . '</div>' . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</section>';
+    foreach ($zu as $t) $aus .= '<section class="karte' . (!empty($t['wunsch']) ? ' hinweis' : '') . '"><b>' . h($t['email']) . '</b><br><small>' . h(trim(anzeigeLage($t) . ' ' . dankText($t))) . '</small><div class="reihe">' . knopf($s, 'neu', 'Neu einladen', 'still', $id($t)) . knopf($s, 'sperren', 'Sperren', 'gefahr', $id($t)) . '</div>' . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</section>';
     foreach (['gesperrt' => 'Gesperrt', 'abgelehnt' => 'Abgelehnt'] as $l => $n) if ($x = $nach($l)) { $aus .= '<details class="karte"><summary>' . $n . ' (' . count($x) . ')</summary>'; foreach ($x as $t) $aus .= '<p><b>' . h($t['email']) . '</b><br><small>seit ' . datum($t['entschieden']) . '</small></p><div class="reihe">' . knopf($s, 'zulassen', 'Wieder freigeben', 'still', $id($t)) . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</div>'; $aus .= '</details>'; }
-    $aus .= '<h2>Testfassungen</h2>';
+    $aus .= dankteil() . '<h2>Testfassungen</h2>';
     foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) { $f = aktuelle($a); $wen = $f ? count(array_filter($zu, fn($t) => darfRein($t) && ($t['informiert'][$a] ?? '') !== $f['version'])) : 0; $aus .= '<section class="karte"><b>' . $n . '</b><br><small>' . ($f ? 'Version ' . h($f['version']) . ' seit ' . datum($f['datum']) : 'Noch keine freigegeben.') . '</small>' . ($wen ? knopf($s, 'informieren', $wen === 1 ? 'Einen Tester über diese Version informieren' : "$wen Tester über diese Version informieren", 'still', ['angebot' => $a]) : '') . '</section>'; }
     $wartet = count(array_filter(alleTest('post'), fn($f) => (lies($f)['mal'] ?? 0) > 0));
     $aus .= '<h2>Betrieb</h2><section class="karte"><p>Neue Anfragen: <b>' . ($e['anmeldungOffen'] ? 'offen' : 'geschlossen') . '</b><br>Rückmeldungen: <b>' . ($fb['offen'] ? 'offen' : 'geschlossen') . '</b>, ' . (int) $fb['aufbewahrungTage'] . ' Tage gespeichert</p>' . knopf($s, $e['anmeldungOffen'] ? 'schliessen' : 'oeffnen', $e['anmeldungOffen'] ? 'Anmeldung schließen' : 'Anmeldung öffnen', 'still') . ($wartet ? '<p>' . $wartet . ' E-Mails ließen sich nicht verschicken.</p>' . knopf($s, 'post', 'Jetzt noch einmal versuchen', 'still') : '') . '</section>' . knopf($s, 'abmelden', 'Auf diesem Gerät abmelden', 'still');
@@ -54,6 +73,10 @@ function entscheide(array $s): void {
     if (!hash_equals(siegel($s), (string) feld('siegel', 64))) testseite('Abgelehnt', '<h1>Diese Seite war veraltet</h1><p><a href="./">Zur Übersicht</a></p>', 403);
     $t = tester(feld('id', 32)); $a = $_POST['aktion'] ?? ''; $id = $t['id'] ?? '';
     if (in_array($a, ['zulassen', 'ablehnen', 'neu', 'sperren', 'sperren-ja', 'loeschen', 'loeschen-ja'], true) && !$t) zurueck('schon');
+    if (preg_match('/^dank-(hilfreich|umgesetzt)(-weg)?$/', (string) $a, $w)) {
+        $m = feld('meldung', 36); $gut = merkeDank($m, $w[1], !isset($w[2]));
+        header('Location: ./?' . http_build_query(['meldungen' => 1, 'fertig' => $gut ? (isset($w[2]) ? 'undank' : 'dank') : 'schon']) . (preg_match('/^[0-9a-f-]{36}$/', $m) ? "#m-$m" : ''), true, 303); exit;
+    }
     switch ($a) {
         case 'zulassen': $neu = lasseZu($id); verschickeWartendes(); zurueck($neu ? 'zu' : 'schon');
         case 'ablehnen': if ($t['lage'] !== 'offen') zurueck('schon'); sperreTester($id, 'abgelehnt'); zurueck('ab');
@@ -63,7 +86,7 @@ function entscheide(array $s): void {
             merkePost("einladung-$id", ['art' => 'einladung', 'tester' => $id]); verschickeWartendes(); zurueck('neu');
         case 'sperren': frage($s, 'Zugang beenden?', "{$t['email']} kann danach nichts mehr laden, spielen oder melden. Schon Gesendetes bleibt bis zur Löschfrist. Eine installierte App läuft weiter, nur ohne Rückmeldungen.", 'sperren-ja', 'Ja, sperren', ['id' => $id]);
         case 'sperren-ja': zurueck(sperreTester($id) ? 'sperre' : 'schon');
-        case 'loeschen': frage($s, 'Alle Daten löschen?', "Adresse, Zugang und alle Rückmeldungen von {$t['email']}, die noch auf dem Server liegen, verschwinden. Das lässt sich nicht rückgängig machen. Die Person könnte sich danach neu anmelden.", 'loeschen-ja', 'Ja, löschen', ['id' => $id]);
+        case 'loeschen': frage($s, 'Alle Daten löschen?', "Adresse, Zugang und alle Rückmeldungen von {$t['email']}, die noch auf dem Server liegen, verschwinden, ebenso ein Platz für die Vollversion. Das lässt sich nicht rückgängig machen. Die Person könnte sich danach neu anmelden.", 'loeschen-ja', 'Ja, löschen', ['id' => $id]);
         case 'loeschen-ja': loescheAlles($id); zurueck('weg');
         case 'informieren': case 'informieren-ja':
             $art = feld('angebot', 3); $f = in_array($art, ['apk', 'web'], true) ? aktuelle($art) : null; if (!$f) zurueck('schon');
@@ -96,4 +119,5 @@ if ($methode === 'POST') {
 if ($methode !== 'GET') { header('Allow: GET, POST'); fehler(405, 'methode'); }
 if (!$s) anmeldeseite();
 if (alleTest('post')) { sperre(); verschickeWartendes(); }
+if (isset($_GET['meldungen'])) meldungsseite($s);
 uebersicht($s);

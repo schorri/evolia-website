@@ -13,6 +13,8 @@ const TESTEN = SEITE . '/testen/', VERWALTUNG = SEITE . '/testen/verwaltung/';
 const CODE_MINUTEN = 60, SITZUNG_TAGE = 90, EINLADUNG_TAGE = 14, MAX_OFFEN = 200;
 /** Löschfristen in Tagen: abgelehnte Anträge, Anträge ohne Entscheidung, zugelassene Tester ohne jeden Besuch. */
 const FRIST_ABGELEHNT = 30, FRIST_OFFEN = 90, FRIST_UNTAETIG = 180;
+/** Dank an die Tester: Die ersten 20 mit drei hilfreichen Rückmeldungen bekommen zur Veröffentlichung die Vollversion. Ihre Angaben bleiben dafür länger, höchstens so viele Tage nach dem letzten Besuch. */
+const DANK_PLAETZE = 20, DANK_AB = 3, FRIST_DANK = 730, NAME_LAENGE = 40;
 /** So viele Fassungen je Angebot bleiben liegen. Eine offene Webdemo findet damit ihre Dateien auch nach einem Update. */
 const FASSUNGEN_BEHALTEN = 3;
 const KEKS_TESTER = 'evolia_test';
@@ -155,6 +157,36 @@ function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
 /** schorri erfährt nur die Anzahl. Weitere Anfragen sammeln sich eine Stunde lang. */
 function meldeAntrag(): void { $f = testablage() . '/post/antraege.json'; $p = lies($f) ?? ['art' => 'antraege', 'offen' => 0, 'zuletzt' => 0, 'versuch' => 0, 'mal' => 0]; $p['offen']++; sichere($f, $p); }
 
+/* ---------- Dank ---------- */
+
+/**
+ * schorri merkt einzelne Rückmeldungen als hilfreich oder umgesetzt vor. Beim Tester stehen davon nur die zufällige Kennung und der Eingang.
+ * Text und Bild verschwinden weiter nach der Löschfrist, die Zählung und die Reihenfolge bleiben.
+ */
+function hilfreiche(array $t): int { return count($t['dank']['hilfreich'] ?? []); }
+function umgesetzte(array $t): int { return count($t['dank']['umgesetzt'] ?? []); }
+/** Eingang der dritten hilfreichen Rückmeldung. So entscheidet, wer zuerst geholfen hat, und nicht, wann schorri sie liest. */
+function dankSeit(array $t): ?int { $z = array_values($t['dank']['hilfreich'] ?? []); sort($z); return $z[DANK_AB - 1] ?? null; }
+/** Alle mit drei hilfreichen Rückmeldungen, die ersten zuerst. Gesperrte zählen nicht. */
+function dankliste(): array { $l = array_values(array_filter(alleTester(), fn($t) => $t['lage'] === 'zugelassen' && dankSeit($t) !== null)); usort($l, fn($a, $b) => [dankSeit($a), $a['id']] <=> [dankSeit($b), $b['id']]); return $l; }
+/** Platz ab 1 oder 0. Mehr als `DANK_PLAETZE` heißt, dass die Plätze schon vergeben waren. */
+function dankplatz(array $t): int { foreach (dankliste() as $n => $x) if ($x['id'] === $t['id']) return $n + 1; return 0; }
+function testerZurTestId(string $testId): ?array { $z = preg_match('/^T-[0-9A-F]{8}$/', $testId) ? lies(ablage() . "/zugaenge/$testId.json") : null; if ($z) foreach (alleTester() as $t) if (in_array($z['einladung'], $t['nrs'] ?? [], true)) return $t; return null; }
+/** Rückmeldungen, die noch auf dem Server liegen, neueste zuerst. */
+function meldungenZumDank(): array {
+    $l = []; foreach (alle('ids') as $f) { $i = lies($f); $m = empty($i['pfad']) ? null : lies(ablage() . "/meldungen/{$i['pfad']}/meldung.json"); if ($m) $l[] = ['id' => $m['id'], 'art' => $m['art'], 'text' => $m['text'], 'zeit' => $i['zeit'], 'tester' => testerZurTestId($m['testId'])]; }
+    usort($l, fn($a, $b) => $b['zeit'] <=> $a['zeit']); return $l;
+}
+/** `umgesetzt` ist immer auch hilfreich. Wer „hilfreich“ zurücknimmt, nimmt beides zurück. */
+function merkeDank(string $meldung, string $was, bool $an): bool {
+    $i = preg_match('/^[0-9a-f-]{36}$/', $meldung) ? lies(ablage() . "/ids/$meldung.json") : null; $t = $i ? testerZurTestId((string) $i['testId']) : null; if (!$t) return false;
+    $d = ($t['dank'] ?? []) + ['hilfreich' => [], 'umgesetzt' => []]; $vorher = $d;
+    foreach ($an ? ($was === 'umgesetzt' ? ['hilfreich', 'umgesetzt'] : ['hilfreich']) : ($was === 'hilfreich' ? ['hilfreich', 'umgesetzt'] : ['umgesetzt']) as $x) if ($an) $d[$x][$meldung] = $i['zeit']; else unset($d[$x][$meldung]);
+    if ($d === $vorher) return false; $t['dank'] = $d; sichereTester($t); return true;
+}
+/** Freiwilliger Name für den Abspann, eine Zeile ohne Steuerzeichen. Leer heißt: nicht nennen. */
+function reinerName(string $n): string { $n = trim((string) preg_replace('/[\p{C}\s]+/u', ' ', $n)); return preg_match('/^.{0,' . NAME_LAENGE . '}/us', $n, $k) ? trim($k[0]) : ''; }
+
 /* ---------- Zulassen, sperren, löschen ---------- */
 
 function lasseZu(string $id): bool {
@@ -180,6 +212,7 @@ function raeumeTesterAuf(): void {
     foreach (alleTester() as $t) {
         $seit = max($t['beantragt'] ?? 0, $t['entschieden'] ?? 0, $t['zuletzt'] ?? 0, $t['eingeladen'] ?? 0);
         $frist = ['abgelehnt' => FRIST_ABGELEHNT, 'offen' => FRIST_OFFEN, 'zugelassen' => FRIST_UNTAETIG][$t['lage']] ?? 0;
+        if ($t['lage'] === 'zugelassen' && (dankSeit($t) !== null || (umgesetzte($t) && !empty($t['name'])))) $frist = FRIST_DANK;
         if ($frist && $seit < $jetzt - $frist * 86400) loescheAlles($t['id']);
     }
     raeumeDateien();

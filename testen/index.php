@@ -84,8 +84,18 @@ function testerseite(array $t, string $hinweis = ''): void {
     testseite('Deine Testseite', '<h1>Deine Testseite</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '') . (implode('', $karten) ?: '<p class="karte">Gerade liegt keine Testfassung bereit. Du bekommst eine E-Mail, sobald es losgeht.</p>')
         . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p><p class="leise">' . ($apk ? (codeEingeloest($t) ? 'Dein Testcode für die App ist eingelöst.' : (($t['bis'] ?? 0) > time() ? 'Dein Testcode für die App steht in deiner Einladung und gilt bis zum ' . datum($t['bis']) . '. Der Download verbraucht ihn nicht.' : 'Dein Testcode für die App ist abgelaufen.')) : '') . ($web ? ' In der Webdemo brauchst du keinen Code.' : '') . '</p>'
         . ($apk && !codeEingeloest($t) && ($t['bis'] ?? 0) <= time() ? erneuern($t['kennung'], !empty($t['wunsch'])) : '') . '</section>'
+        . dankKarte($t)
         . ($alt !== '' ? '<details class="karte"><summary>Frühere Fassungen</summary><ul>' . $alt . '</ul></details>' : '')
         . '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden">Teilnahme beenden und Daten löschen</button></form>');
+}
+/** Was es für hilfreiche Rückmeldungen gibt, wie weit dieser Tester ist, und der freiwillige Name für den Abspann. */
+function dankKarte(array $t): string {
+    $n = hilfreiche($t); $platz = dankplatz($t); $frei = max(0, DANK_PLAETZE - count(dankliste()));
+    $lage = $platz && $platz <= DANK_PLAETZE ? '<p><b>Geschafft, du bist auf Platz ' . $platz . ' von ' . DANK_PLAETZE . '.</b> Zur Veröffentlichung schicken wir dir einen Gutschein an deine E-Mail-Adresse.</p>'
+        : ($platz ? '<p>Du hast ' . $n . ' hilfreiche Rückmeldungen gegeben, danke! Die ' . DANK_PLAETZE . ' Plätze waren leider schon vergeben. Wird einer frei, rückst du nach.</p>'
+        : '<p>Bisher ' . ($n === 1 ? 'war eine deiner Rückmeldungen' : 'waren ' . ($n ?: 'noch keine') . ' deiner Rückmeldungen') . ' hilfreich.' . ($frei ? ' Noch ' . ($frei === 1 ? 'ein Platz ist' : "$frei Plätze sind") . ' frei.' : ' Die Plätze sind gerade alle vergeben.') . '</p>');
+    return '<section class="karte"><h2>Unser Dank</h2><p>Die ersten ' . DANK_PLAETZE . ' Tester mit drei hilfreichen Rückmeldungen bekommen zur Veröffentlichung die Vollversion geschenkt, als Gutschein für den Google Play Store auf Android. schorri entscheidet, was geholfen hat. Es zählt die Reihenfolge, in der die Rückmeldungen ankamen.</p>' . $lage
+        . '<form method="post" action="./"><label for="n">Dein Name im Abspann (freiwillig)</label><small>Setzen wir eine deiner Ideen um, nennen wir dich so im Spiel. Ein Spitzname genügt. Lässt du das Feld leer, nennen wir dich nicht.</small><input id="n" name="name" maxlength="' . NAME_LAENGE . '" autocomplete="off" value="' . h($t['name'] ?? '') . '"><button class="still" name="aktion" value="name">Speichern</button></form></section>';
 }
 function ladeApk(): void {
     $f = aktuelle('apk'); $d = $f ? $f['dateien'][$f['start']] : null; if (!$d || !is_file(dateiZu($d['sha256']))) testseite('Nicht da', '<h1>Gerade liegt keine App bereit</h1><p><a href="./">Zurück zur Testseite</a></p>', 404);
@@ -109,7 +119,10 @@ if ($methode === 'POST') {
             $t = testerZurKennung($_POST['e'] ?? ''); if ($t && $t['lage'] === 'zugelassen' && empty($t['wunsch']) && ($t['bis'] ?? 0) <= time()) { $t['wunsch'] = true; sichereTester($t); meldeAntrag(); verschickeWartendes(); }
             testseite('Bitte notiert', '<h1>Danke, wir haben es notiert</h1><p>Wenn schorri zustimmt, bekommst du eine neue Einladung per E-Mail.</p><p><a href="./">Zur Testseite</a></p>');
         case 'abmelden': beendeSitzung('sitzungen', KEKS_TESTER, '/'); header('Location: ./', true, 303); exit;
-        case 'beenden': if (!$ich) start(); testseite('Daten löschen', '<h1>Teilnahme beenden?</h1><p>Wir löschen deine E-Mail-Adresse, deinen Zugang und alle Rückmeldungen, die noch auf dem Server liegen. Das lässt sich nicht rückgängig machen. Dein Spielstand auf dem Handy bleibt dir.</p><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden-ja">Ja, alles löschen</button></form><p><a class="knopf still" href="./">Nein, zurück</a></p>');
+        case 'name':
+            if (!$ich) start(); $t = tester($ich['id']); $t['name'] = reinerName(feld('name', 400)); sichereTester($t);
+            testerseite($t, $t['name'] === '' ? 'Gespeichert. Wir nennen dich nicht im Abspann.' : 'Gespeichert. Im Abspann würdest du „' . $t['name'] . '“ heißen.');
+        case 'beenden': if (!$ich) start(); testseite('Daten löschen', '<h1>Teilnahme beenden?</h1><p>Wir löschen deine E-Mail-Adresse, deinen Zugang und alle Rückmeldungen, die noch auf dem Server liegen. Auch ein Platz für die Vollversion und dein Name für den Abspann gehen dabei verloren. Das lässt sich nicht rückgängig machen. Dein Spielstand auf dem Handy bleibt dir.</p><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden-ja">Ja, alles löschen</button></form><p><a class="knopf still" href="./">Nein, zurück</a></p>');
         case 'beenden-ja': if (!$ich) start(); beendeSitzung('sitzungen', KEKS_TESTER, '/'); loescheAlles($ich['id']); testseite('Gelöscht', '<h1>Deine Daten sind gelöscht</h1><p>Danke, dass du dabei warst.</p>');
     }
     start('', 400);
