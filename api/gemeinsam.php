@@ -131,13 +131,14 @@ function reinerCode(string $c): string { return (string) preg_replace('/[^0-9A-Z
 
 /* ---------- E-Mail ---------- */
 
-/** `$antwortAn` muss vorher geprüft sein, etwa mit reineAdresse(). */
-function sendePost(string $an, string $betreff, string $text, string $antwortAn = ''): bool {
-    $kopf = ['From' => 'EVOLIA <' . ABSENDER . '>', 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'Content-Transfer-Encoding' => 'base64', 'Auto-Submitted' => 'auto-generated'];
+/** `$inhalt` ist reiner Text oder ein Brief aus Bausteinen (briefe.php), `$bild` dessen Kopfbild. `$antwortAn` muss vorher geprüft sein, etwa mit reineAdresse(). */
+function sendePost(string $an, string $betreff, $inhalt, string $antwortAn = '', string $bild = 'code'): bool {
+    require_once __DIR__ . '/briefe.php'; [$art, $rumpf, $text, $html] = is_array($inhalt) ? briefTeile($inhalt, "EVOLIA: $betreff", $bild) : ['text/plain; charset=UTF-8', chunk_split(base64_encode($inhalt)), $inhalt, ''];
+    $kopf = ['From' => 'EVOLIA <' . ABSENDER . '>', 'MIME-Version' => '1.0', 'Content-Type' => $art] + ($html === '' ? ['Content-Transfer-Encoding' => 'base64'] : []) + ['Auto-Submitted' => 'auto-generated'];
     if ($antwortAn !== '') { $kopf['Reply-To'] = $antwortAn; unset($kopf['Auto-Submitted']); }
-    $betreff = '=?UTF-8?B?' . base64_encode("EVOLIA: $betreff") . '?='; $rumpf = chunk_split(base64_encode($text));
+    $betreff = '=?UTF-8?B?' . base64_encode("EVOLIA: $betreff") . '?=';
     $probe = getenv('EVOLIA_FEEDBACK_POST');
-    if ($probe) return file_put_contents($probe, json_encode(['an' => $an, 'text' => $text, 'kopf' => $kopf]) . "\n", FILE_APPEND) !== false;
+    if ($probe) return file_put_contents($probe, json_encode(['an' => $an, 'text' => $text, 'kopf' => $kopf] + ($html !== '' ? ['html' => $html, 'rumpf' => $rumpf] : [])) . "\n", FILE_APPEND) !== false;
     return function_exists('mail') && @mail($an, $betreff, $rumpf, $kopf, '-f' . ABSENDER);
 }
 

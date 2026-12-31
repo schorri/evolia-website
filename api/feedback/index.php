@@ -55,7 +55,7 @@ function platz(): array {
 /* ---------- Hinweis per E-Mail ---------- */
 
 /** Die Adresse steht nur in den privaten Einstellungen. Die E-Mail nennt eine Anzahl und nichts von den Testern. */
-function hinweisText(int $zahl, string $id): string { return ($zahl === 1 ? 'Eine neue Rückmeldung' : "$zahl neue Rückmeldungen") . " aus dem EVOLIA-Test.\r\n\r\nAnsehen: " . ADRESSE . ($zahl === 1 && $id !== '' ? "?m=$id" : '') . "\r\n\r\nBeim ersten Mal schickt dir die Seite einen Anmeldecode.\r\n"; }
+function hinweisBrief(int $zahl, string $id): array { return [['titel', $zahl === 1 ? 'Neue Rückmeldung' : 'Neue Rückmeldungen'], ['text', ($zahl === 1 ? 'Eine neue Rückmeldung' : "$zahl neue Rückmeldungen") . ' aus dem EVOLIA-Test.'], ['knopf', 'Ansehen', 'Ansehen', ADRESSE . ($zahl === 1 && $id !== '' ? "?m=$id" : '')], ['klein', 'Beim ersten Mal schickt dir die Seite einen Anmeldecode.']]; }
 /** Die erste Meldung löst sofort eine E-Mail aus, weitere sammeln sich eine Stunde lang. Scheitert der Versand, folgt nach zehn Minuten ein neuer Versuch. Eine Meldung geht dadurch nie verloren. */
 function hinweis(string $id = ''): void {
     $neu = $id === '' ? 0 : 1;
@@ -64,7 +64,7 @@ function hinweis(string $id = ''): void {
     if (!$neu && !$p['offen']) return;
     $p['offen'] += $neu; if ($neu) $p['id'] = $id; $jetzt = time();
     if ($p['zuletzt'] <= $jetzt - 3600 && $p['versuch'] <= $jetzt - 600) {
-        if (sendePost($an, $p['offen'] === 1 ? 'neue Rückmeldung' : 'neue Rückmeldungen', hinweisText($p['offen'], $p['id'] ?? ''))) { $p['offen'] = 0; $p['zuletzt'] = $jetzt; $p['versuch'] = 0; } else { $p['versuch'] = $jetzt; error_log('EVOLIA Feedback: E-Mail nicht angenommen'); }
+        if (sendePost($an, $p['offen'] === 1 ? 'neue Rückmeldung' : 'neue Rückmeldungen', hinweisBrief($p['offen'], $p['id'] ?? ''))) { $p['offen'] = 0; $p['zuletzt'] = $jetzt; $p['versuch'] = 0; } else { $p['versuch'] = $jetzt; error_log('EVOLIA Feedback: E-Mail nicht angenommen'); }
     } elseif (!$neu) return;
     sichere($f, $p);
 }
@@ -191,7 +191,7 @@ function verwalte(array $a): void {
             antworte(['ok' => true, 'abgemeldet' => $n]);
         case 'posttest':
             $an = einstellungen()['email'] ?? ''; if ($an === '') fehler(422, 'email');
-            antworte(['ok' => true, 'angenommen' => sendePost($an, 'Probe', "Diese Probe bestätigt, dass Hinweise auf neue Rückmeldungen ankommen.\r\n")]);
+            antworte(['ok' => true, 'angenommen' => sendePost($an, 'Probe', [['titel', 'Alles kommt an'], ['text', 'Diese Probe bestätigt, dass Hinweise auf neue Rückmeldungen ankommen.']])]);
         case 'einladen':
             antworte(['ok' => true] + neueEinladung((int) ($d['tage'] ?? 14), ($d['probe'] ?? false) === true));
         case 'zugaenge':

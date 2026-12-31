@@ -88,7 +88,7 @@ function schickeCode(string $ordner, string $id, string $an, string $betreff, st
     if (!erlaubt($wer, [3600 => 8]) || !erlaubt("code $ordner $id", [3600 => 4, 86400 => 10]) || !erlaubt('code alle', [3600 => 60])) return false;
     $f = testablage() . "/$ordner/code-$id.json"; $c = lies($f); $code = neuerCode(8);
     if (!$c || $c['bis'] < time() || $c['versuche'] >= 5) $c = ['codes' => [], 'versuche' => 0];
-    if (!sendePost($an, $betreff, "Dein Code: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\n$satz\r\n\r\nEr gilt " . CODE_MINUTEN . " Minuten und einmal. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) { error_log('EVOLIA Test: Code nicht verschickt'); return false; }
+    if (!sendePost($an, $betreff, [['titel', 'Hier ist dein Code'], ['code', 'Dein Code', substr($code, 0, 4) . '-' . substr($code, 4)], ['text', $satz], ['klein', 'Er gilt ' . CODE_MINUTEN . ' Minuten und einmal. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.']])) { error_log('EVOLIA Test: Code nicht verschickt'); return false; }
     sichere($f, ['codes' => array_slice(array_merge($c['codes'], [hash('sha256', $code)]), -4), 'bis' => time() + CODE_MINUTEN * 60, 'versuche' => $c['versuche']]);
     return true;
 }
@@ -153,22 +153,28 @@ function schickeDatei(string $pfad, string $typ, array $kopf = []): void {
 /* ---------- Post, die auch nach einem Versandfehler noch hinausgeht ---------- */
 
 function merkePost(string $name, array $d): void { sichere(testablage() . "/post/$name.json", $d + ['versuch' => 0, 'mal' => 0]); }
-function einladungText(array $t, string $code): string {
-    $apk = aktuelle('apk'); $web = aktuelle('web'); $bis = datum($t['bis']);
-    return "Hallo!\r\n\r\nDu bist beim geschlossenen Test von EVOLIA dabei.\r\n\r\nDeine Testseite: " . TESTEN . "?e={$t['kennung']}\r\nDer Link gilt bis zum $bis. Öffne ihn am besten in dem Browser, in dem du deine Adresse bestätigt hast, dann bist du gleich drin. Sonst schicken wir dir zur Sicherheit einen kurzen Anmeldecode.\r\n\r\n"
-        . ($web ? "Webdemo: Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Öffne die Testseite auf deinem Handy und tippe auf „Webdemo starten“.\r\n\r\n" : '')
-        . ($apk ? "Android-App: Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.\r\n\r\n" : '')
-        . "Dein persönlicher Testcode: $code\r\nEr gilt einmal und bis zum $bis. " . ($apk ? (appVerbindet() ? 'Du brauchst ihn nur, falls „App verbinden“ in der Android-App einmal nicht klappt.' : 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.') . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '') : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')
-        . "\r\n\r\nRückmeldungen gibst du im Spiel über die kleine Sprechblase oben rechts.\r\n\r\nBitte gib Link, Code und App nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.\r\n";
+function einladungBrief(array $t, string $code): array {
+    $apk = aktuelle('apk'); $web = aktuelle('web'); $bis = datum($t['bis']); $los = [];
+    if ($apk) $los[] = ['Android-App', 'Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.' . (appVerbindet() ? ' Tippe in der App einmal auf „App verbinden“.' : '')];
+    if ($web) $los[] = ['Webdemo', 'Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Tippe auf der Testseite auf „Webdemo starten“.'];
+    $los[] = ['Deine Rückmeldung', 'Tippe im Spiel auf die kleine Sprechblase oben rechts.'];
+    return [['titel', 'Du bist dabei!'], ['text', 'Dein Platz im geschlossenen Test von EVOLIA ist frei. Schön, dass du mitmachst.'], ['knopf', 'Deine Testseite', 'Zur Testseite', TESTEN . "?e={$t['kennung']}"],
+        ['klein', "Der Link gilt bis zum $bis. Öffne ihn am besten in dem Browser, in dem du deine Adresse bestätigt hast, dann bist du gleich drin. Sonst schicken wir dir zur Sicherheit einen kurzen Anmeldecode."],
+        ['liste', 'So geht es los', $los], ['code', 'Dein persönlicher Testcode', $code],
+        ['klein', "Er gilt einmal und bis zum $bis. " . ($apk ? (appVerbindet() ? 'Du brauchst ihn nur, falls „App verbinden“ einmal nicht klappt.' : 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.' . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '')) : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')],
+        ['klein', 'Bitte gib Link, Code und App nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.']];
 }
-function updateText(array $f, string $art): string { return "Hallo!\r\n\r\nFür den EVOLIA-Test gibt es eine neue Fassung: " . ($art === 'apk' ? 'Android-App' : 'Webdemo') . " {$f['version']}.\r\n\r\n" . implode("\r\n", array_map(fn($x) => "- $x", $f['aenderungen'])) . "\r\n\r\n" . TESTEN . "\r\n\r\n" . ($art === 'apk' ? 'Installiere sie einfach über die vorhandene App. Dein Spielstand bleibt erhalten, lösche die App vorher nicht.' : 'Öffne die Webdemo neu. Dein Spielstand bleibt in diesem Browser erhalten.') . "\r\n"; }
+function updateBrief(array $f, string $art): array {
+    $app = $art === 'apk'; return array_merge([['titel', $app ? 'Neue Version der App' : 'Neue Version der Webdemo'], ['text', 'Für den EVOLIA-Test gibt es eine neue Fassung: ' . ($app ? 'Android-App' : 'Webdemo') . " {$f['version']}."]], $f['aenderungen'] ? [['liste', 'Neu darin', array_map(fn($x) => ['', $x], $f['aenderungen'])]] : [],
+        [['knopf', 'Testseite', $app ? 'App herunterladen' : 'Zur Testseite', TESTEN], ['klein', $app ? 'Installiere sie einfach über die vorhandene App. Dein Spielstand bleibt erhalten, lösche die App vorher nicht.' : 'Öffne die Webdemo neu. Dein Spielstand bleibt in diesem Browser erhalten.']]);
+}
 /** Lädt genau einmal ein. Die vorige Einladung verfällt, ein schon eingelöster Zugang bleibt. Der Code steht nur in der E-Mail, nach einem Versandfehler entsteht deshalb ein neuer. */
 function ladeEin(string $id): bool {
     $t = tester($id); if (!$t || $t['lage'] !== 'zugelassen') return true;
     if (!empty($t['nr']) && !codeEingeloest($t)) foreach (alle('einladungen') as $f) if ((lies($f)['nr'] ?? '') === $t['nr']) @unlink($f);
     $e = neueEinladung(EINLADUNG_TAGE, !empty($t['probe']));
     $t = ['nr' => $e['nr'], 'nrs' => array_merge($t['nrs'] ?? [], [$e['nr']]), 'kennung' => bin2hex(random_bytes(8)), 'bis' => time() + EINLADUNG_TAGE * 86400, 'wunsch' => false] + $t; $t['eingeladen'] = null; sichereTester($t);
-    if (!sendePost($t['email'], 'deine Einladung zum Test', einladungText($t, $e['code']))) return false;
+    if (!sendePost($t['email'], 'deine Einladung zum Test', einladungBrief($t, $e['code']), '', 'einladung')) return false;
     $t['eingeladen'] = time(); foreach (['apk', 'web'] as $a) if ($x = aktuelle($a)) $t['informiert'][$a] = $x['version']; sichereTester($t); return true;
 }
 /** Verschickt, was wartet: Einladungen erst, wenn es etwas zu testen gibt. Nach einem Fehler folgt frühestens in zehn Minuten der nächste Versuch. */
@@ -179,11 +185,11 @@ function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
         if (!$sofort && ($p['versuch'] > $jetzt - 600 || $p['mal'] >= 12)) continue;
         if ($p['art'] === 'antraege') {
             $an = einstellungen()['email'] ?? ''; if (!$p['offen'] || $an === '' || ($p['zuletzt'] ?? 0) > $jetzt - 3600) continue;
-            $gut = sendePost($an, 'neue Testanfrage', ($p['offen'] === 1 ? 'Eine neue Anfrage' : "{$p['offen']} neue Anfragen") . " zum EVOLIA-Test.\r\n\r\nAnsehen und entscheiden: " . VERWALTUNG . "\r\n"); if ($gut) { sichere($f, ['art' => 'antraege', 'offen' => 0, 'zuletzt' => $jetzt, 'versuch' => 0, 'mal' => 0]); $hoechstens--; continue; }
+            $gut = sendePost($an, 'neue Testanfrage', [['titel', 'Jemand möchte mitspielen'], ['text', ($p['offen'] === 1 ? 'Eine neue Anfrage' : "{$p['offen']} neue Anfragen") . ' zum EVOLIA-Test.'], ['knopf', 'Ansehen und entscheiden', 'Ansehen und entscheiden', VERWALTUNG]]); if ($gut) { sichere($f, ['art' => 'antraege', 'offen' => 0, 'zuletzt' => $jetzt, 'versuch' => 0, 'mal' => 0]); $hoechstens--; continue; }
         } elseif ($p['art'] === 'einladung') { if (!gibtAngebot()) continue; $gut = ladeEin($p['tester']); }
         else {
             $t = tester($p['tester']); $x = aktuelle($p['angebot']); $gut = !$t || !$x || !darfRein($t) || ($t['informiert'][$p['angebot']] ?? '') === $x['version'];
-            if (!$gut && ($gut = sendePost($t['email'], 'neue Testfassung', updateText($x, $p['angebot'])))) { $t['informiert'][$p['angebot']] = $x['version']; sichereTester($t); }
+            if (!$gut && ($gut = sendePost($t['email'], 'neue Testfassung', updateBrief($x, $p['angebot']), '', 'neu'))) { $t['informiert'][$p['angebot']] = $x['version']; sichereTester($t); }
         }
         $hoechstens--; if ($gut) @unlink($f); else { error_log('EVOLIA Test: E-Mail nicht angenommen'); $p['versuch'] = $jetzt; $p['mal']++; sichere($f, $p); }
     }

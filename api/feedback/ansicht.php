@@ -45,7 +45,7 @@ function fordereCodeAn(): void {
         $k = bin2hex(random_bytes(32)); $c = null; $b = browser();
         if ($b && ($alt = lies(ablage() . "/ansicht/code-$b.json")) && $alt['bis'] > time() && $alt['versuche'] < 5) { $k = $_COOKIE[KEKS]; $c = $alt; }
         $z = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = ''; for ($i = 0; $i < 8; $i++) $code .= $z[random_int(0, strlen($z) - 1)];
-        if (sendePost($an, 'Anmeldecode', "Dein Code für die EVOLIA-Rückmeldungen: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\nEr gilt 30 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) {
+        if (sendePost($an, 'Anmeldecode', [['titel', 'Hier ist dein Code'], ['code', 'Dein Code für die EVOLIA-Rückmeldungen', substr($code, 0, 4) . '-' . substr($code, 4)], ['klein', 'Er gilt 30 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.']])) {
             sichere(ablage() . '/ansicht/code-' . hash('sha256', $k) . '.json', ['codes' => array_merge($c['codes'] ?? [], [hash('sha256', $code)]), 'bis' => time() + CODE_SEKUNDEN, 'versuche' => $c['versuche'] ?? 0]); keks($k, time() + CODE_SEKUNDEN);
         }
     }
