@@ -78,24 +78,29 @@ function standseite(array $t, int $code = 200): void {
 
 function groesseText(int $b): string { return number_format($b / 1048576, 1, ',', '.') . ' MB'; }
 function neues(array $f): string { return $f['aenderungen'] ? '<p><b>Neu darin</b></p><ul>' . implode('', array_map(fn($x) => '<li>' . h($x) . '</li>', $f['aenderungen'])) . '</ul>' : ''; }
-function apkKarte(array $f): string {
-    return '<section class="karte"><h2>Android-App</h2><p class="leise">Version ' . h($f['version']) . ' · ' . datum($f['datum']) . ' · ' . groesseText($f['dateien'][$f['start']]['bytes']) . ' · ab Android 12</p>' . neues($f) . '<a class="knopf" href="?datei=apk">App herunterladen</a>'
+/** Auf iPhone und iPad lässt sich die App nicht installieren. Statt des Downloads steht dort der Weg, der geht. */
+function nurAndroid(string $geraet, bool $web): string { return '<b>Nur für Android.</b> ' . ($web ? "Auf dem $geraet spielst du die Webdemo, eine iOS-Version ist für später geplant." : 'Eine iOS-Version ist für später geplant.'); }
+/** Ein iPad gibt sich als Mac aus. Erst der Browser erkennt es am Touchscreen und tauscht den Download gegen den Hinweis. */
+const IPAD_SKRIPT = "if(navigator.maxTouchPoints>1){document.getElementById('apk-laden')?.remove();document.getElementById('apk-ios')?.removeAttribute('hidden')}";
+function apkKarte(array $f, string $geraet = '', bool $web = false): string {
+    if ($geraet === 'iPhone' || $geraet === 'iPad') return '<section class="karte"><h2>Android-App</h2><p>' . nurAndroid($geraet, $web) . '</p></section>';
+    return '<section class="karte"><h2>Android-App</h2><p class="leise">Version ' . h($f['version']) . ' · ' . datum($f['datum']) . ' · ' . groesseText($f['dateien'][$f['start']]['bytes']) . ' · ab Android 12</p>' . ($geraet === 'Mac' ? '<p id="apk-ios" hidden>' . nurAndroid('iPad', $web) . '</p><div id="apk-laden">' : '') . neues($f) . '<a class="knopf" href="?datei=apk">App herunterladen</a>'
         . '<details><summary>So installierst du sie</summary><ol><li>Tippe auf „App herunterladen“ und warte, bis der Download fertig ist.</li><li>Öffne die Datei über die Mitteilung oder die App „Dateien“ im Ordner „Downloads“.</li><li>Fragt dein Handy nach, erlaube deinem Browser einmalig, unbekannte Apps zu installieren.</li><li>Tippe auf „Installieren“. Meldet sich Google Play Protect, wähle „Weitere Details“ und „Trotzdem installieren“. Die Meldung kommt, weil diese Testfassung nicht aus dem Play Store stammt.</li></ol></details>'
         . '<details><summary>So aktualisierst du sie</summary><p>Lade die neue Fassung und installiere sie über die vorhandene App. Dein Spielstand bleibt erhalten. <b>Lösche die alte App vorher nicht</b>, damit wäre auch dein Spielstand weg.</p></details>'
-        . '<details><summary>Prüfsumme</summary><p class="leise">SHA-256: ' . h($f['dateien'][$f['start']]['sha256']) . '</p></details></section>';
+        . '<details><summary>Prüfsumme</summary><p class="leise">SHA-256: ' . h($f['dateien'][$f['start']]['sha256']) . '</p></details>' . ($geraet === 'Mac' ? '</div>' : '') . '</section>';
 }
 function webKarte(array $f): string {
     return '<section class="karte"><h2>Webdemo</h2><p class="leise">Version ' . h($f['version']) . ' · ' . datum($f['datum']) . ' · für iPhone mit Safari und Android mit Chrome</p>' . neues($f) . '<a class="knopf" href="/test/">Webdemo starten</a>'
         . '<details><summary>Gut zu wissen</summary><ul><li>Nichts zu installieren. Beim ersten Start lädt sie einige Megabyte, am besten im WLAN.</li><li>Halte das Handy hochkant. Der Ton beginnt mit deiner ersten Berührung.</li><li>Dein Spielstand liegt nur in diesem Browser. Ein privates Fenster oder das Löschen der Websitedaten entfernt ihn. Safari kann ihn löschen, wenn du die Seite länger nicht besuchst.</li><li>Webdemo und App haben getrennte Spielstände.</li></ul></details></section>';
 }
 function testerseite(array $t, string $hinweis = ''): void {
-    $apk = aktuelle('apk'); $web = aktuelle('web'); $iphone = preg_match('/iPhone|iPad|Macintosh/', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === 1; $karten = [$apk ? apkKarte($apk) : '', $web ? webKarte($web) : '']; if ($iphone) $karten = array_reverse($karten);
+    $apk = aktuelle('apk'); $web = aktuelle('web'); preg_match('/iPhone|iPod|iPad|Macintosh/', (string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), $wer); $geraet = ['iPhone' => 'iPhone', 'iPod' => 'iPhone', 'iPad' => 'iPad', 'Macintosh' => 'Mac'][$wer[0] ?? ''] ?? ''; $karten = [$apk ? apkKarte($apk, $geraet, (bool) $web) : '', $web ? webKarte($web) : '']; if ($geraet !== '') $karten = array_reverse($karten);
     $alt = ''; foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) foreach (array_slice(fassungen()[$a], 1) as $f) $alt .= '<li>' . $n . ' ' . h($f['version']) . ', ' . datum($f['datum']) . ($f['aenderungen'] ? ': ' . h(implode(' ', $f['aenderungen'])) : '') . '</li>';
     testseite('Deine Testseite', '<h1>Deine Testseite</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '') . (implode('', $karten) ?: '<p class="karte">Gerade liegt keine Testfassung bereit. Du bekommst eine E-Mail, sobald es losgeht.</p>')
-        . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p>' . ($web ? '<p class="leise">In der Webdemo genügt deine Anmeldung hier.</p>' : '') . ($apk ? appZugang($t) : '') . '</section>'
+        . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p>' . ($web ? '<p class="leise">In der Webdemo genügt deine Anmeldung hier.</p>' : '') . ($apk && !in_array($geraet, ['iPhone', 'iPad'], true) ? appZugang($t) : '') . '</section>'
         . dankKarte($t)
         . ($alt !== '' ? '<details class="karte"><summary>Frühere Fassungen</summary><ul>' . $alt . '</ul></details>' : '')
-        . '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden">Teilnahme beenden und Daten löschen</button></form>');
+        . '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden">Teilnahme beenden und Daten löschen</button></form>', 200, '', $apk && $geraet === 'Mac' ? IPAD_SKRIPT : '');
 }
 function testcodeKnopf(): string { return '<form method="post" action="./"><button class="still" name="aktion" value="testcode">Testcode anzeigen</button></form>'; }
 /** Wie die App zu diesem Tester findet: mit einem Tipp in der App, ersatzweise mit einem Code von hier. */
