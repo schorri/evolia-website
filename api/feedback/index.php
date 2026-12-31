@@ -3,9 +3,10 @@ declare(strict_types=1);
 /*
  * EVOLIA · Annahme von Rückmeldungen aus dem geschlossenen Test.
  *
- * Zwei getrennte Wege, beide nur per POST:
+ * Drei getrennte Wege:
  *   App         aktion=anmelden  code, zugang            löst eine Einladung ein
  *               aktion=melden    zugang, id, meldung, [bild], [stand]
+ *   Ansicht     Seitenaufruf im Browser, geschützt durch einen Code per E-Mail (ansicht.php)
  *   Auswertung  auftrag=<JSON>   unterschrift=<Base64>   nur mit dem privaten Schlüssel, der nie auf diesem Server liegt
  *
  * Diese Datei ist öffentlich und enthält kein Geheimnis. Meldungen, Zugänge und Einstellungen liegen außerhalb des öffentlichen Ordners.
@@ -25,12 +26,13 @@ QS/PS80pNUz+6OJV6hHBTLDAiNffNIZk9DXFX3WkplUHtW9+EW8zssR6XA==
 -----END PUBLIC KEY-----
 PEM;
 
+define('EVOLIA_FEEDBACK', true);
 const ORDNER = 'evolia-feedback-privat';
 const APP_URSPRUNG = 'https://localhost';
 const ARTEN = ['fehler', 'unverstaendlich', 'idee', 'gefaellt', 'sonstiges'];
 const MAX_MELDUNG = 65536, MAX_BILD = 2097152, MAX_STAND = 1048576, MAX_GESAMT = 5368709120;
 const JE_STUNDE = 12, JE_TAG = 40;
-const ABSENDER = 'evolia@phi-link.de';
+const ABSENDER = 'evolia@phi-link.de', ADRESSE = 'https://evolia.phi-link.de/api/feedback/';
 
 function antworte(array $daten, int $code = 200): void {
     http_response_code($code);
@@ -49,7 +51,7 @@ function ablage(): string {
     $vorgabe = getenv('EVOLIA_FEEDBACK_ABLAGE');
     $pfad = $vorgabe ?: dirname(oeffentlich()) . '/' . ORDNER;
     if (strpos($pfad . '/', oeffentlich() . '/') === 0) fehler(503, 'ablage');
-    foreach (['', '/meldungen', '/zugaenge', '/einladungen', '/ids', '/raten', '/einmal', '/eingang'] as $u) {
+    foreach (['', '/meldungen', '/zugaenge', '/einladungen', '/ids', '/raten', '/einmal', '/eingang', '/ansicht'] as $u) {
         if (!is_dir($pfad . $u) && !@mkdir($pfad . $u, 0700, true) && !is_dir($pfad . $u)) fehler(503, 'ablage');
     }
     if (!is_file("$pfad/.htaccess")) @file_put_contents("$pfad/.htaccess", "Require all denied\n");
@@ -68,11 +70,12 @@ function lies(string $datei): ?array {
     $d = $roh === false ? null : json_decode($roh, true);
     return is_array($d) ? $d : null;
 }
-/** Erst vollständig schreiben, dann umbenennen. Ein Abbruch hinterlässt nie eine halbe Datei. */
+/** Erst vollständig schreiben, dann umbenennen. Ein Abbruch hinterlässt nie eine halbe Datei. Unter Windows sperrt der Virenschutz das Ziel manchmal kurz, daher mehrere Versuche. */
 function schreibe(string $datei, string $inhalt): void {
     $neu = $datei . '.neu';
-    if (file_put_contents($neu, $inhalt) !== strlen($inhalt) || !chmod($neu, 0600) || !rename($neu, $datei)) { @unlink($neu); fehler(507, 'speichern'); }
+    if (file_put_contents($neu, $inhalt) !== strlen($inhalt) || !chmod($neu, 0600) || !benenne($neu, $datei)) { @unlink($neu); fehler(507, 'speichern'); }
 }
+function benenne(string $von, string $nach): bool { for ($i = 0; $i < 10; $i++) { if (@rename($von, $nach)) return true; usleep(20000); } return false; }
 function sichere(string $datei, array $d): void { schreibe($datei, (string) json_encode($d, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES)); }
 function entferne(string $pfad): void {
     if (is_dir($pfad) && !is_link($pfad)) { foreach (array_diff(scandir($pfad) ?: [], ['.', '..']) as $n) entferne("$pfad/$n"); @rmdir($pfad); } elseif (is_file($pfad)) @unlink($pfad);
@@ -99,7 +102,7 @@ function erlaubt(string $wer, array $grenzen): bool {
 }
 /**
  * Löscht Meldungen nach der Frist, dazu abgelaufene Einladungen, Zähler und Reste abgebrochener Anfragen.
- * Abgeholte Meldungen sind schon weg, die übrigen gehen nie vor der Frist. Ist alles voll, lehnt der Server Neues ab, und es wartet auf dem Handy.
+ * Vor der Frist geht keine Meldung von selbst. Ist alles voll, lehnt der Server Neues ab, und es wartet auf dem Handy.
  */
 function raeumeAuf(): int {
     $e = einstellungen(); $weg = 0; $jetzt = time();
@@ -108,6 +111,7 @@ function raeumeAuf(): int {
         if (!empty($d['pfad'])) { entferne(ablage() . '/meldungen/' . $d['pfad']); $weg++; }
         @unlink($f);
     }
+    foreach (alle('ansicht') as $f) if ((lies($f)['bis'] ?? 0) < $jetzt) @unlink($f);
     foreach (alle('einladungen') as $f) if ((lies($f)['bis'] ?? 0) < $jetzt) @unlink($f);
     foreach (alle('raten') as $f) if (filemtime($f) < $jetzt - 86400) @unlink($f);
     foreach (glob(ablage() . '/einmal/*') ?: [] as $f) if (filemtime($f) < $jetzt - 900) @unlink($f);
@@ -134,22 +138,23 @@ function platz(): array {
 /* ---------- Hinweis per E-Mail ---------- */
 
 /** Die Adresse steht nur in den privaten Einstellungen. Die E-Mail nennt eine Anzahl und nichts von den Testern. */
-function sendePost(string $an, int $zahl): bool {
-    $text = ($zahl === 1 ? 'Eine neue Rückmeldung' : "$zahl neue Rückmeldungen") . " aus dem EVOLIA-Test.\r\n\r\nSie wird automatisch abgeholt, sobald die Workstation läuft.\r\n";
+function hinweisText(int $zahl, string $id): string { return ($zahl === 1 ? 'Eine neue Rückmeldung' : "$zahl neue Rückmeldungen") . " aus dem EVOLIA-Test.\r\n\r\nAnsehen: " . ADRESSE . ($zahl === 1 && $id !== '' ? "?m=$id" : '') . "\r\n\r\nBeim ersten Mal schickt dir die Seite einen Anmeldecode.\r\n"; }
+function sendePost(string $an, string $betreff, string $text): bool {
     $kopf = ['From' => 'EVOLIA <' . ABSENDER . '>', 'MIME-Version' => '1.0', 'Content-Type' => 'text/plain; charset=UTF-8', 'Content-Transfer-Encoding' => 'base64', 'Auto-Submitted' => 'auto-generated'];
-    $betreff = '=?UTF-8?B?' . base64_encode('EVOLIA: neue Rückmeldung') . '?='; $rumpf = chunk_split(base64_encode($text));
+    $betreff = '=?UTF-8?B?' . base64_encode("EVOLIA: $betreff") . '?='; $rumpf = chunk_split(base64_encode($text));
     $probe = getenv('EVOLIA_FEEDBACK_POST');
     if ($probe) return file_put_contents($probe, json_encode(['an' => $an, 'text' => $text, 'kopf' => $kopf]) . "\n", FILE_APPEND) !== false;
     return function_exists('mail') && @mail($an, $betreff, $rumpf, $kopf, '-f' . ABSENDER);
 }
 /** Die erste Meldung löst sofort eine E-Mail aus, weitere sammeln sich eine Stunde lang. Scheitert der Versand, folgt nach zehn Minuten ein neuer Versuch. Eine Meldung geht dadurch nie verloren. */
-function hinweis(int $neu = 0): void {
+function hinweis(string $id = ''): void {
+    $neu = $id === '' ? 0 : 1;
     $an = einstellungen()['email'] ?? ''; if ($an === '') return;
     $f = ablage() . '/post.json'; $p = (lies($f) ?? []) + ['offen' => 0, 'zuletzt' => 0, 'versuch' => 0];
     if (!$neu && !$p['offen']) return;
-    $p['offen'] += $neu; $jetzt = time();
+    $p['offen'] += $neu; if ($neu) $p['id'] = $id; $jetzt = time();
     if ($p['zuletzt'] <= $jetzt - 3600 && $p['versuch'] <= $jetzt - 600) {
-        if (sendePost($an, $p['offen'])) { $p['offen'] = 0; $p['zuletzt'] = $jetzt; $p['versuch'] = 0; } else { $p['versuch'] = $jetzt; error_log('EVOLIA Feedback: E-Mail nicht angenommen'); }
+        if (sendePost($an, $p['offen'] === 1 ? 'neue Rückmeldung' : 'neue Rückmeldungen', hinweisText($p['offen'], $p['id'] ?? ''))) { $p['offen'] = 0; $p['zuletzt'] = $jetzt; $p['versuch'] = 0; } else { $p['versuch'] = $jetzt; error_log('EVOLIA Feedback: E-Mail nicht angenommen'); }
     } elseif (!$neu) return;
     sichere($f, $p);
 }
@@ -236,11 +241,11 @@ function melden(): void {
     $pfad = "$bau/$testId/$id";
     if (!is_dir(ablage() . "/meldungen/$bau/$testId")) mkdir(ablage() . "/meldungen/$bau/$testId", 0700, true);
     if (!rename($eingang, ablage() . "/meldungen/$pfad")) { entferne($eingang); fehler(507, 'speichern'); }
-    sichere(ablage() . "/ids/$id.json", ['testId' => $testId, 'zeit' => time(), 'pfad' => $pfad]);
+    sichere(ablage() . "/ids/$id.json", ['testId' => $testId, 'zeit' => time(), 'pfad' => $pfad, 'probe' => !empty($zugang['probe'])]);
     $zugang['zuletzt'] = time(); $zugang['meldungen']++;
     sichere(ablage() . "/zugaenge/$testId.json", $zugang);
     // Technische Prüfungen melden sich nicht per E-Mail.
-    if (empty($zugang['probe'])) hinweis(1);
+    if (empty($zugang['probe'])) hinweis($id);
     antworte(['ok' => true, 'id' => $id, 'doppelt' => false], 201);
 }
 
@@ -277,14 +282,18 @@ function verwalte(array $a): void {
         case 'einstellen':
             $e = einstellungen();
             if (isset($d['aufbewahrungTage'])) { if (!is_int($d['aufbewahrungTage']) || $d['aufbewahrungTage'] < 0 || $d['aufbewahrungTage'] > 365) fehler(422, 'aufbewahrungTage'); $e['aufbewahrungTage'] = $d['aufbewahrungTage']; }
-            if (is_string($d['email'] ?? null)) { if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) fehler(422, 'email'); $e['email'] = $d['email']; }
+            if (is_string($d['email'] ?? null)) { if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) fehler(422, 'email'); if ($d['email'] !== ($e['email'] ?? '')) foreach (alle('ansicht') as $f) @unlink($f); $e['email'] = $d['email']; }
             if (isset($d['offen'])) $e['offen'] = $d['offen'] === true;
             if ($e['offen'] && !fristGilt($e)) fehler(422, 'loeschfrist');
             sichere(ablage() . '/einstellungen.json', $e);
             antworte(['ok' => true, 'einstellungen' => ohneAdresse($e)]);
+        case 'abmelden':
+            // Meldet die Ansicht in allen Browsern ab.
+            $n = 0; foreach (alle('ansicht') as $f) if (@unlink($f)) $n++;
+            antworte(['ok' => true, 'abgemeldet' => $n]);
         case 'posttest':
             $an = einstellungen()['email'] ?? ''; if ($an === '') fehler(422, 'email');
-            antworte(['ok' => true, 'angenommen' => sendePost($an, 1)]);
+            antworte(['ok' => true, 'angenommen' => sendePost($an, 'Probe', "Diese Probe bestätigt, dass Hinweise auf neue Rückmeldungen ankommen.\r\n")]);
         case 'einladen':
             // Ohne 0, O, 1, I und L, damit niemand den Code falsch abtippt.
             $zeichen = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = '';
@@ -303,22 +312,13 @@ function verwalte(array $a): void {
             foreach (alle('einladungen') as $f) { $e = lies($f); if ($e && ($e['nr'] === $wen || ($e['testId'] ?? '') === $wen)) { @unlink($f); $n++; } }
             antworte(['ok' => true, 'geaendert' => $n]);
         case 'liste':
-            $l = []; foreach (alle('ids') as $f) { $i = lies($f); if (empty($i['pfad'])) continue; $m = lies(ablage() . '/meldungen/' . $i['pfad'] . '/meldung.json'); if ($m) $l[] = ['id' => $m['id'], 'testId' => $m['testId'], 'empfangen' => $m['empfangen'], 'bau' => $m['bau'], 'art' => $m['art'], 'dateien' => dateienVon($i['pfad'])]; }
+            $l = []; foreach (alle('ids') as $f) { $i = lies($f); if (empty($i['pfad'])) continue; $m = lies(ablage() . '/meldungen/' . $i['pfad'] . '/meldung.json'); if ($m) $l[] = ['id' => $m['id'], 'testId' => $m['testId'], 'empfangen' => $m['empfangen'], 'bau' => $m['bau'], 'art' => $m['art'], 'probe' => !empty($i['probe']), 'dateien' => dateienVon($i['pfad'])]; }
             antworte(['ok' => true, 'meldungen' => $l]);
         case 'holen':
             $i = preg_match('/^[0-9a-f-]{36}$/', (string) ($d['id'] ?? '')) ? lies(ablage() . "/ids/{$d['id']}.json") : null;
             if (!$i || empty($i['pfad'])) fehler(404, 'id');
             $dateien = []; foreach (dateienVon($i['pfad']) as $n) $dateien[$n] = base64_encode((string) file_get_contents(ablage() . '/meldungen/' . $i['pfad'] . "/$n"));
             antworte(['ok' => true, 'dateien' => $dateien]);
-        case 'geholt':
-            // Die Auswertung nennt die Prüfsummen der Dateien, die sie gespeichert hat. Nur wenn alle stimmen und keine fehlt, wird hier gelöscht.
-            $f = preg_match('/^[0-9a-f-]{36}$/', (string) ($d['id'] ?? '')) ? ablage() . "/ids/{$d['id']}.json" : ''; $i = $f ? lies($f) : null;
-            if (!$i || empty($i['pfad'])) fehler(404, 'id');
-            $ist = []; foreach (dateienVon($i['pfad']) as $n) $ist[$n] = hash_file('sha256', ablage() . '/meldungen/' . $i['pfad'] . "/$n");
-            $soll = is_array($d['pruefsummen'] ?? null) ? $d['pruefsummen'] : []; ksort($ist); ksort($soll);
-            if (!$ist || $ist !== $soll) fehler(409, 'unvollstaendig');
-            leere($f, $i); leereOrdner();
-            antworte(['ok' => true, 'geloescht' => 1]);
         case 'loeschen':
             // Eine einzelne Meldung bleibt als leere Kennung stehen, damit ein Handy sie nicht noch einmal ablegt. Bei einer Test-ID verschwindet alles samt Zugang.
             $n = 0; $wen = (string) ($d['testId'] ?? '');
@@ -343,8 +343,14 @@ raeumeTaeglichAuf();
 if (is_file(ablage() . '/post.json')) { sperre(); hinweis(); }
 $ursprung = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($ursprung === APP_URSPRUNG) { header('Access-Control-Allow-Origin: ' . APP_URSPRUNG); header('Vary: Origin'); }
-elseif ($ursprung !== '') fehler(403, 'ursprung');
-if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') { header('Allow: POST'); fehler(405, 'methode'); }
+elseif ($ursprung !== '' && preg_replace('#^https?://#', '', $ursprung) !== ($_SERVER['HTTP_HOST'] ?? '')) fehler(403, 'ursprung');
+$methode = $_SERVER['REQUEST_METHOD'] ?? '';
+if ($methode === 'GET' || ($methode === 'POST' && isset($_POST['ansicht']))) {
+    if ($methode === 'POST' && ($ursprung === '' || $ursprung === APP_URSPRUNG)) fehler(403, 'ursprung');
+    require __DIR__ . '/ansicht.php';
+    ansicht();
+}
+if ($methode !== 'POST') { header('Allow: GET, POST'); fehler(405, 'methode'); }
 if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_MELDUNG + MAX_BILD + MAX_STAND + 65536) fehler(413, 'gesamt');
 if (!$_POST) fehler(400, 'leer');
 if (isset($_POST['auftrag'])) verwalte(auftrag());

@@ -1,0 +1,99 @@
+<?php
+declare(strict_types=1);
+/*
+ * EVOLIA · Geschützte Ansicht der Rückmeldungen, nur lesend. index.php bindet sie bei einem Seitenaufruf ein.
+ *
+ * Anmeldung mit einem Code, den der Server an die hinterlegte E-Mail-Adresse schickt. Er gilt 15 Minuten, einmal und nur in dem Browser, der ihn angefordert hat.
+ * Danach merkt sich dieser Browser den Zugang 90 Tage in einem Cookie. In keinem Link steckt ein Zugang.
+ */
+if (!defined('EVOLIA_FEEDBACK')) { http_response_code(404); exit; }
+
+const KEKS = 'evolia_feedback', CODE_SEKUNDEN = 900, ANSICHT_TAGE = 90;
+const NAMEN = ['fehler' => 'Fehler', 'unverstaendlich' => 'Unverständlich', 'idee' => 'Idee', 'gefaellt' => 'Gefällt mir', 'sonstiges' => 'Sonstiges'];
+
+function h($w): string { return htmlspecialchars((string) $w, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
+function zeitpunkt(string $z): string { try { return (new DateTime($z))->setTimezone(new DateTimeZone('Europe/Berlin'))->format('d.m.Y, H:i') . ' Uhr'; } catch (Throwable $e) { return ''; } }
+function seite(string $titel, string $inhalt, int $code = 200): void {
+    $einmal = base64_encode(random_bytes(16));
+    http_response_code($code);
+    header('Content-Type: text/html; charset=utf-8');
+    header("Content-Security-Policy: default-src 'none'; img-src 'self'; style-src 'nonce-$einmal'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header('Referrer-Policy: same-origin');
+    echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex"><title>' . h($titel) . ' · EVOLIA</title><style nonce="' . $einmal . '">'
+        . 'body{margin:0;background:#052c34;color:#e9f6f1;font:17px/1.5 system-ui,sans-serif}main{max-width:640px;margin:0 auto;padding:20px 16px 48px}h1{font-size:26px;line-height:1.2;margin:8px 0 16px}a{color:#7fe3c8}small,.leise{color:#a9c9c4;font-size:15px}'
+        . '.karte{display:block;background:#0d3d44;border:1px solid #2c6a6d;border-radius:18px;padding:14px 16px;margin:0 0 12px;color:inherit;text-decoration:none}.karte b{color:#ffcf6b}.karte p{margin:4px 0;overflow-wrap:anywhere}.text{white-space:pre-wrap;overflow-wrap:anywhere;font-size:19px}'
+        . '.bild{position:relative;margin:16px 0}.bild img{display:block;width:100%;border-radius:14px}.bild svg{position:absolute;inset:0;width:100%;height:100%}form{margin:14px 0}input,button{font:inherit;box-sizing:border-box;min-height:52px;border-radius:26px;padding:0 20px}input{width:100%;background:#04222b;color:#fff;border:2px solid #ffcf6b;letter-spacing:.12em;margin:6px 0 12px}'
+        . 'button{background:#ffcf6b;color:#2b2107;border:0;font-weight:700;width:100%}button.still{background:none;color:#a9c9c4;font-weight:400}dl{margin:8px 0;font-size:15px}dt{color:#a9c9c4}dd{margin:0 0 6px;overflow-wrap:anywhere}dd dl{margin:0 0 0 12px}summary{min-height:44px;line-height:44px;cursor:pointer}.warnung{color:#ffb199}'
+        . '</style></head><body><main>' . $inhalt . '</main></body></html>';
+    exit;
+}
+function keks(string $wert, int $bis): void { setcookie(KEKS, $wert, ['expires' => $bis, 'path' => '/api/feedback/', 'secure' => true, 'httponly' => true, 'samesite' => 'Lax']); }
+/** Der Server kennt vom Browser nur die Prüfsumme seines Cookies. */
+function browser(): ?string { $k = $_COOKIE[KEKS] ?? ''; return is_string($k) && preg_match('/^[0-9a-f]{64}$/', $k) ? hash('sha256', $k) : null; }
+function angemeldet(): bool { $b = browser(); return $b !== null && (lies(ablage() . "/ansicht/$b.json")['bis'] ?? 0) > time(); }
+
+function anmeldeseite(string $hinweis = '', bool $mitCode = false): void {
+    $m = kennung($_GET['m'] ?? ''); $ziel = $m ? "?m=$m" : './';
+    $code = '<form method="post" action="' . h($ziel) . '"><label for="c">Code aus der E-Mail</label><input id="c" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" required><button name="ansicht" value="code">Anmelden</button></form>';
+    seite('Anmelden', '<h1>Rückmeldungen aus dem EVOLIA-Test</h1>' . ($hinweis !== '' ? '<p class="leise">' . h($hinweis) . '</p>' : '') . ($mitCode ? $code : '<p>Diese Seite ist geschützt. Der Code geht an die hinterlegte E-Mail-Adresse.</p>')
+        . '<form method="post" action="' . h($ziel) . '"><button name="ansicht" value="anfordern"' . ($mitCode ? ' class="still">Neuen Code schicken' : '>Code per E-Mail schicken') . '</button></form>', $mitCode ? 200 : 401);
+}
+/** Dieselbe Antwort, ob eine E-Mail hinausging oder nicht. */
+function fordereCodeAn(): void {
+    $an = einstellungen()['email'] ?? ''; $wer = 'ansicht ' . hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? ''), salz());
+    if ($an !== '' && erlaubt($wer, [3600 => 4]) && erlaubt('ansicht alle', [3600 => 12])) {
+        $k = bin2hex(random_bytes(32)); $z = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = ''; for ($i = 0; $i < 8; $i++) $code .= $z[random_int(0, strlen($z) - 1)];
+        if (sendePost($an, 'Anmeldecode', "Dein Code für die EVOLIA-Rückmeldungen: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\nEr gilt 15 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) {
+            sichere(ablage() . '/ansicht/code-' . hash('sha256', $k) . '.json', ['code' => hash('sha256', $code), 'bis' => time() + CODE_SEKUNDEN, 'versuche' => 0]); keks($k, time() + CODE_SEKUNDEN);
+        }
+    }
+    anmeldeseite('Der Code ist unterwegs. Schau auch im Spam-Ordner nach. Kommt keiner, versuche es in einer Stunde noch einmal.', true);
+}
+function loeseCodeEin(): void {
+    $b = browser(); $f = $b ? ablage() . "/ansicht/code-$b.json" : ''; $c = $f ? lies($f) : null;
+    if (!$c || $c['bis'] < time() || $c['versuche'] >= 5) { if ($f) @unlink($f); anmeldeseite('Der Code ist abgelaufen oder gehört zu einem anderen Browser.', false); }
+    if (!hash_equals($c['code'], hash('sha256', (string) preg_replace('/[^0-9A-Z]/', '', strtoupper(feld('code', 40)))))) { $c['versuche']++; sichere($f, $c); anmeldeseite('Der Code stimmt nicht.', true); }
+    @unlink($f); $k = bin2hex(random_bytes(32)); $bis = time() + ANSICHT_TAGE * 86400;
+    sichere(ablage() . '/ansicht/' . hash('sha256', $k) . '.json', ['seit' => time(), 'bis' => $bis]); keks($k, $bis);
+    $m = kennung($_GET['m'] ?? ''); header('Location: ' . ($m ? "./?m=$m" : './'), true, 303); exit;
+}
+
+function kennung($w): string { return is_string($w) && preg_match('/^[0-9a-f-]{36}$/', $w) ? $w : ''; }
+function meldungZu(string $id): ?array { $i = $id ? lies(ablage() . "/ids/$id.json") : null; if (empty($i['pfad'])) return null; $m = lies(ablage() . "/meldungen/{$i['pfad']}/meldung.json"); return $m ? $m + ['pfad' => $i['pfad']] : null; }
+function bildVon(array $m): ?string { foreach (dateienVon($m['pfad']) as $n) if (preg_match('/^bild\.(jpg|png|webp)$/', $n)) return $n; return null; }
+function wert($w): string {
+    if (!is_array($w)) return h(is_bool($w) ? ($w ? 'ja' : 'nein') : $w);
+    $aus = '<dl>'; foreach ($w as $k => $x) $aus .= '<dt>' . h(is_int($k) ? $k + 1 : $k) . '</dt><dd>' . wert($x) . '</dd>'; return $aus . '</dl>';
+}
+function zeigeListe(): void {
+    $l = []; foreach (alle('ids') as $f) if ($m = meldungZu(basename($f, '.json'))) $l[] = $m;
+    usort($l, fn($a, $b) => strcmp($b['empfangen'], $a['empfangen'])); $aus = '';
+    foreach ($l as $m) $aus .= '<a class="karte" href="?m=' . h($m['id']) . '"><b>' . h(NAMEN[$m['art']] ?? $m['art']) . '</b> <small>' . h(zeitpunkt($m['empfangen'])) . '</small><p>' . h(preg_match('/^.{0,160}/us', $m['text'], $k) && $k[0] !== '' ? $k[0] . (strlen($k[0]) < strlen($m['text']) ? ' …' : '') : 'Ohne Text') . '</p><small>' . h($m['testId']) . ' · Fassung ' . h($m['bau']) . '</small></a>';
+    seite('Rückmeldungen', '<h1>Rückmeldungen</h1>' . ($aus ?: '<p>Gerade liegt keine Meldung auf dem Server.</p>') . '<p class="leise">Jede Meldung bleibt ' . (int) einstellungen()['aufbewahrungTage'] . ' Tage hier.</p><form method="post" action="./"><button class="still" name="ansicht" value="abmelden">Auf diesem Gerät abmelden</button></form>');
+}
+function zeigeMeldung(array $m): void {
+    $bild = bildVon($m); $aus = '<p><a href="./">Alle Rückmeldungen</a></p><h1>' . h(NAMEN[$m['art']] ?? $m['art']) . '</h1><p class="leise">' . h(zeitpunkt($m['empfangen'])) . ' · ' . h($m['testId']) . ' · Fassung ' . h($m['bau']) . '</p><p class="text">' . h($m['text'] !== '' ? $m['text'] : 'Ohne Text') . '</p>';
+    if ($bild) {
+        $linien = ''; foreach (is_array($m['markierung'] ?? null) ? array_slice($m['markierung'], 0, 20) : [] as $s) { $p = []; foreach (is_array($s) ? $s : [] as $o) if (is_array($o) && is_numeric($o[0] ?? null) && is_numeric($o[1] ?? null)) $p[] = round(100 * (float) $o[0], 2) . ',' . round(100 * (float) $o[1], 2); $p = implode(' ', $p); foreach ([['#04222b', 7], ['#ffcf6b', 4]] as [$farbe, $breit]) $linien .= '<polyline points="' . h($p) . '" fill="none" stroke="' . $farbe . '" stroke-width="' . $breit . '" vector-effect="non-scaling-stroke"/>'; }
+        $aus .= '<div class="bild"><img src="?m=' . h($m['id']) . '&amp;bild=1" alt="Bild aus dem Spiel">' . ($linien ? '<svg viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true">' . $linien . '</svg>' : '') . '</div>';
+    }
+    if (is_file(ablage() . "/meldungen/{$m['pfad']}/stand.json")) $aus .= '<p class="leise">Ein Spielstand liegt bei. Damit lässt sich die Szene auf der Workstation nachstellen.</p>';
+    if (is_array($m['technik'] ?? null)) $aus .= '<details class="karte"><summary>Technische Angaben</summary>' . wert($m['technik']) . '</details>';
+    seite(NAMEN[$m['art']] ?? 'Rückmeldung', $aus);
+}
+
+/** Einziger Eingang. Formulare gelten nur, wenn sie von dieser Seite selbst kommen. */
+function ansicht(): void {
+    if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+        sperre();
+        switch ($_POST['ansicht'] ?? '') { case 'anfordern': fordereCodeAn(); case 'code': loeseCodeEin(); case 'abmelden': if ($b = browser()) @unlink(ablage() . "/ansicht/$b.json"); keks('', 1); header('Location: ./', true, 303); exit; }
+        fehler(400, 'ansicht');
+    }
+    if (!angemeldet()) { if (isset($_GET['bild'])) fehler(401, 'anmeldung'); anmeldeseite(); }
+    if (!isset($_GET['m'])) zeigeListe();
+    $m = meldungZu(kennung($_GET['m']));
+    if (!$m) seite('Nicht mehr da', '<h1>Diese Meldung ist nicht mehr da</h1><p>Meldungen verschwinden ' . (int) einstellungen()['aufbewahrungTage'] . ' Tage nach dem Eingang von selbst.</p><p><a href="./">Alle Rückmeldungen</a></p>', 404);
+    if (!isset($_GET['bild'])) zeigeMeldung($m);
+    $n = bildVon($m); if (!$n) fehler(404, 'bild');
+    header('Content-Type: ' . ['jpg' => 'image/jpeg', 'png' => 'image/png', 'webp' => 'image/webp'][pathinfo($n, PATHINFO_EXTENSION)]); header("Content-Security-Policy: default-src 'none'; sandbox"); readfile(ablage() . "/meldungen/{$m['pfad']}/$n"); exit;
+}
