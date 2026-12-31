@@ -7,6 +7,7 @@ declare(strict_types=1);
  *   App         aktion=anmelden  code, zugang            löst eine Einladung ein
  *   Webdemo     aktion=anmelden  zugang                  ohne Code, die Anmeldung unter /testen/ genügt
  *               aktion=melden    zugang, id, meldung, [bild], [stand]
+ *               aktion=fassung   angebot                 nennt die jüngste freigegebene Testfassung, ohne Zugang und ohne etwas zu speichern
  *   Ansicht     Seitenaufruf im Browser, geschützt durch einen Code per E-Mail (ansicht.php)
  *   Auswertung  auftrag=<JSON>   unterschrift=<Base64>   nur mit dem privaten Schlüssel, der nie auf diesem Server liegt
  *
@@ -227,6 +228,8 @@ if ($methode !== 'POST') { header('Allow: GET, POST'); fehler(405, 'methode'); }
 if ((int) ($_SERVER['CONTENT_LENGTH'] ?? 0) > MAX_MELDUNG + MAX_BILD + MAX_STAND + 65536) fehler(413, 'gesamt');
 if (!$_POST) fehler(400, 'leer');
 if (isset($_POST['auftrag'])) verwalte(auftrag());
+// Für den Hinweis im Spiel. Nur die Versionsnummer, die auch in der Update-Mail steht.
+if (($_POST['aktion'] ?? '') === 'fassung') antworte(['ok' => true, 'version' => aktuelle(($_POST['angebot'] ?? '') === 'web' ? 'web' : 'apk')['version'] ?? null]);
 sperre();
 switch ($_POST['aktion'] ?? '') { case 'anmelden': anmelden(); case 'melden': melden(); }
 fehler(400, 'aktion');
