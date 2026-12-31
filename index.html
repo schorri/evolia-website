@@ -34,6 +34,8 @@ a:focus-visible,button:focus-visible{outline:3px solid #ffcf6b;outline-offset:3p
 @keyframes treibt{from{transform:translateY(-8px) rotate(-2deg)}to{transform:translateY(10px) rotate(3deg)}}
 @media(min-width:800px){.bau{grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);column-gap:56px}.bau>.kopf{align-self:end}.bau>.wahl{align-self:start;margin-top:26px}.zelle{grid-column:2;grid-row:1/3;width:100%;margin:0;align-self:center}.zone{padding:110px 48px 110px max(120px,calc(50% - 480px))}.zone::before{left:calc(max(120px,50% - 480px) - 57px)}.zone .paar,.zone .bau,.zone .liste{margin-left:0}.ort::before{left:-64px}.paar{grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:64px}.gross{height:900px!important}.held{object-position:50% 42%!important}.tief{object-position:50% 14%!important}.see{height:820px!important}}
 @media(prefers-reduced-motion:reduce){.treibt{animation:none}}@media(max-width:350px){header nav{padding-inline:16px!important;gap:4px!important}header nav a{padding-inline:7px!important}}
+.tat{display:flex;flex-wrap:wrap;gap:12px}@media(max-width:480px){.weit{display:none}}
+.schritte{margin:22px 0 26px;padding:0;list-style:none;counter-reset:s;max-width:31em}.schritte li{position:relative;min-height:34px;margin:0 0 12px;padding:3px 0 0 48px;counter-increment:s}.schritte li::before{content:counter(s);position:absolute;left:0;top:0;width:34px;height:34px;border-radius:50%;background:#ffcf6b;color:#0a3038;font:700 17px/34px var(--schrift-text);text-align:center}
 .stein{display:flex;align-items:center;gap:9px;min-height:56px;padding:0 12px;border:2px solid rgba(190,240,232,.6);border-radius:28px;background:rgba(4,40,48,.35);color:#eafaf6;font:700 16px var(--schrift-text);text-align:left;cursor:pointer}.stein[aria-pressed=true]{border-color:#ffcf6b;background:#ffcf6b;color:#0a3038}
 html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 </style>
@@ -47,6 +49,7 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <img src="marke/wortmarke/evolia-hell.svg?v=1.0.0" alt="EVOLIA" width="124" height="26" style="display:block">
 <div style="display:flex;gap:4px;font-size:15px;font-weight:500">
 <a href="#spiel" style="padding:10px;color:#fff;text-decoration:none">Spiel</a>
+<a class="weit" href="#testen" style="padding:10px;color:#fff;text-decoration:none">Testen</a>
 <a href="#tagebuch" style="padding:10px;color:#fff;text-decoration:none">Tagebuch</a>
 <a href="en/" hreflang="en" aria-label="Switch to English" style="padding:10px;color:#fff;text-decoration:none">EN</a>
 </div>
@@ -54,8 +57,9 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <div style="position:absolute;left:0;right:0;bottom:36px;max-width:1180px;margin:0 auto;padding:0 24px">
 <h1 style="margin:0;max-width:11em;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(42px,7.4vw,84px);line-height:1;color:#fff;text-wrap:balance">Alles beginnt mit einer Zelle.</h1>
 <p style="margin:16px 0 22px;max-width:30em;color:#f2fffb">EVOLIA ist ein ruhiges Evolutionsspiel für Android, noch in Entwicklung. Tauche ab und sieh, was in deiner Oase entsteht.</p>
-<a href="#spiel" style="display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:26px;background:#ffcf6b;color:#0a3038;font-weight:700;text-decoration:none">Abtauchen
+<div class="tat"><a href="#spiel" style="display:inline-flex;align-items:center;gap:10px;min-height:52px;padding:0 24px;border-radius:26px;background:#ffcf6b;color:#0a3038;font-weight:700;text-decoration:none">Abtauchen
 <svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3v12M4 10l5 5 5-5"/></svg></a>
+<a href="#testen" style="display:inline-flex;align-items:center;min-height:52px;padding:0 20px;border-radius:26px;border:2px solid rgba(242,255,251,.7);color:#fff;font-weight:700;text-decoration:none">Tester werden</a></div>
 </div>
 </header>
 
@@ -104,6 +108,34 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <div style="padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video src="bilder/planet-oase-deutsch.mp4?v=1.0.0" poster="bilder/planet-oase-start.webp" controls playsinline preload="none" aria-label="Von der Oase über die Küste bis zum Rand des Planeten" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video></div>
 <figcaption style="margin-top:12px;font-size:15px;color:#bff0e6">Aus dem Spiel, mit Musik: von der Oase bis zum Rand des Planeten</figcaption>
 </figure>
+</div>
+</section>
+
+<section id="testen" class="zone" style="background:#063140">
+<div class="paar">
+<div>
+<p class="ort">Geschlossener Alpha-Test</p>
+<h2 style="margin:10px 0 14px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(33px,4.6vw,53px);line-height:1.04;color:#fff;text-wrap:balance">Spiel mit, solange es noch entsteht.</h2>
+<p style="margin:0;max-width:32em">Wir suchen die ersten Tester für EVOLIA. Du spielst eine frühe Fassung und sagst uns direkt im Spiel, was dir auffällt: Sprechblase antippen, Stelle einkreisen, kurz schreiben.</p>
+<ol class="schritte">
+<li>Trag deine E-Mail-Adresse ein.</li>
+<li>Bestätige sie mit dem Code, den wir dir schicken.</li>
+<li>Passt es, bekommst du deine Einladung per E-Mail. Jede Anfrage sehen wir uns selbst an.</li>
+</ol>
+<a href="/testen/" style="display:inline-flex;align-items:center;min-height:52px;padding:0 24px;border-radius:26px;background:#ffcf6b;color:#0a3038;font-weight:700;text-decoration:none">Testzugang anfragen</a>
+<p style="margin:18px 0 0;max-width:34em;font-size:15px;color:#bff0e6">Du brauchst ein Handy ab Android 12. Für iPhones bereiten wir eine Demo im Browser vor. Eine frühe Fassung hat noch Fehler, auch dafür brauchen wir dich.</p>
+</div>
+<div style="padding:9px;border-radius:42px;background:#021016;width:min(100%,300px);box-shadow:0 30px 60px rgba(0,20,28,.45)">
+<img src="bilder/handy_melden.webp" alt="Spielbild: Eine Rückmeldung wird geschrieben, im Bild der Oase ist eine junge Kolonie eingekreist" loading="lazy" width="720" height="1280" style="display:block;width:100%;height:auto;border-radius:33px">
+</div>
+</div>
+<div class="liste" style="max-width:1080px;margin-top:56px;padding-top:26px;border-top:1px solid rgba(190,240,232,.25)">
+<h3 style="margin:0 0 20px;font-family:var(--schrift-titel);font-weight:400;font-size:34px;line-height:1.08;color:#fff">Das bekommst du zurück</h3>
+<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:26px 40px">
+<div><h4 style="margin:0 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#ffcf6b">Vollversion gratis</h4><p style="margin:0">Die ersten 20 Tester mit mindestens drei hilfreichen Rückmeldungen bekommen die Vollversion für Android geschenkt, sobald EVOLIA im Play Store erscheint.</p></div>
+<div><h4 style="margin:0 0 6px;font-family:var(--schrift-titel);font-weight:600;font-size:25px;line-height:1.1;color:#ffcf6b">Dein Name im Abspann</h4><p style="margin:0">Setzen wir deine Idee oder deinen Fehlerfund um, nennen wir dich im Abspann, wenn du das möchtest.</p></div>
+</div>
+<p style="margin:24px 0 0;max-width:46em;font-size:15px;color:#bff0e6">Der Gutschein lässt sich nur auf Android im Google Play Store einlösen. Ob eine Rückmeldung hilfreich ist, entscheidet schorri. Einen Erscheinungstermin gibt es noch nicht.</p>
 </div>
 </section>
 
@@ -197,7 +229,7 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 </div>
 <div id="vorschau" style="margin-top:52px;padding-top:22px;border-top:1px solid rgba(190,240,232,.25);font-size:15px;color:#c9e4e2;max-width:52em">
 <h2 style="margin:0 0 6px;font-size:16px;color:#fff">Hinweise zur Vorschau</h2>
-<p style="margin:0 0 8px">Diese technische Vorschau enthält keine Registrierung, kein Kontaktformular und keine eingebundenen Tracking- oder Analysedienste. Beim Abruf kann der Hostinganbieter technisch erforderliche Serverdaten verarbeiten.</p><p style="margin:0">Das vollständige Impressum, die Datenschutzerklärung und der Supportkontakt werden vor dem offiziellen Website-Start ergänzt. Diese Vorschau ist noch keine rechtlich freigegebene Website.</p>
+<p style="margin:0">Diese Website nutzt keine eingebundenen Tracking- oder Analysedienste. Beim Abruf kann der Hostinganbieter technisch erforderliche Serverdaten verarbeiten. Was bei der Anmeldung zum Test gespeichert wird, steht unter <a href="/datenschutz/#test">Datenschutz</a>.</p>
 </div>
 <footer style="display:flex;flex-wrap:wrap;gap:4px 22px;align-items:center;margin-top:28px;font-size:15px">
 <span style="flex:1 1 180px;padding:10px 0;font-size:13px;font-weight:400">Spielidee von schorri</span>
