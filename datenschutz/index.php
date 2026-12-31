@@ -29,7 +29,7 @@ mitAngaben();
 <h2>Besuch der Website</h2>
 <p>Die Website liegt bei netcup GmbH, Emmy-Noether-Straße 10, 76131 Karlsruhe. Beim Aufruf verarbeitet der Webserver technisch notwendige Daten, vor allem IP-Adresse, Zeitpunkt, aufgerufene Seite und Angaben des Browsers. Das ist nötig, um die Seite auszuliefern und den Betrieb zu sichern (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
 <p>Zugriffsprotokolle mit deiner IP-Adresse speichert netcup nach eigener Angabe höchstens 14 Tage. Wir haben mit netcup einen Vertrag zur Auftragsverarbeitung geschlossen.</p>
-<p>Wir nutzen keine Werbung, keine Analyse-Dienste und keine eingebundenen Inhalte fremder Anbieter. Der Link zu Instagram führt auf eine fremde Seite, erst mit dem Antippen werden dorthin Daten übertragen.</p>
+<p>Wir nutzen keine Werbung, keine fremden Analyse-Dienste und keine eingebundenen Inhalte fremder Anbieter. Der Link zu Instagram führt auf eine fremde Seite, erst mit dem Antippen werden dorthin Daten übertragen.</p>
 <h2>Abstimmungen</h2>
 <p>Bei Abstimmungen auf unseren Community-Seiten speichern wir nur die Summen. Ein Cookie merkt sich 30 Tage lang, dass du abgestimmt hast.</p>
 <h2 id="kontakt">Kontakt</h2>
@@ -52,6 +52,15 @@ mitAngaben();
 <p>Beim Start fragt die Testfassung unseren Server, ob es eine neuere Version gibt. Angaben über dich oder dein Spiel schickt sie dabei nicht mit. Ist die App mit deinem Testzugang verbunden, fragt sie außerdem mit ihrem Zugangsschlüssel, ob die Verbindung noch gilt. Wie bei jedem Aufruf sieht der Server deine IP-Adresse.</p>
 <p>Sie steht unter einer zufälligen Test-ID und getrennt von deiner E-Mail-Adresse. Über deinen Zugang lässt sich beides zuordnen, damit wir deine Meldungen löschen können. Rückmeldungen löschen wir 30 Tage nach dem Eingang, auch Kopien, die wir zur Auswertung abgeholt haben.</p>
 <p>Zur Auswertung nutzen wir die KI-Werkzeuge Claude (Anthropic Ireland, Limited) und ChatGPT (OpenAI Ireland Limited). Dabei können Text, Bild, Spielstand und technische Angaben einer Rückmeldung dorthin übertragen und auch außerhalb der EU verarbeitet werden, vor allem in den USA. Deine E-Mail-Adresse geben wir nicht weiter. Das Training der KI mit unseren Inhalten haben wir bei beiden ausgeschaltet. Gespräche mit Rückmeldungen löschen wir spätestens nach 30 Tagen.</p>
+<h2 id="spielanalyse">Freiwillige Spielanalyse</h2>
+<p>In der App und der Webdemo des geschlossenen Tests kannst du zustimmen, dass das Spiel uns automatisch Spieldaten schickt. Voreingestellt ist sie aus. Ohne deine Zustimmung wird dafür nichts aufgezeichnet, und du kannst genauso spielen. Grundlage ist deine Einwilligung (Art. 6 Abs. 1 Buchst. a DSGVO, § 25 Abs. 1 TDDDG).</p>
+<ul>
+<li><b>Das wird erfasst:</b> aktive Dauer je Ziel, erreichte Ziele, neue und ausgestorbene Arten, Mutationen, Neustarts, geöffnete Ansichten, wie oft gezoomt und gezogen wurde und was davon nicht ging, Bildrate, Ladezeit, Art eines Fehlers, Version und ob du die App oder den Browser nutzt.</li>
+<li><b>Das ist nicht dabei:</b> Test-ID, E-Mail-Adresse, Texte, Bilder, Ton, Spielstand und die Stelle deiner Berührungen.</li>
+<li><b>Zufallsnummer:</b> Jede Sitzung bekommt eine neue. Dein Testzugang zeigt dem Server nur, dass du am Test teilnimmst. Bei den Spieldaten speichern wir ihn nicht. Gegen Missbrauch zählen wir Übertragungen für höchstens einen Tag mit einer täglich wechselnden Prüfsumme.</li>
+<li><b>Ort und Dauer:</b> Die Daten liegen nur auf unserem Server bei netcup. Einzelne Aufzeichnungen löschen wir nach spätestens 30 Tagen. Zusammengefasste Zahlen ohne Bezug zu einzelnen Sitzungen behalten wir und werten sie auch mit den oben genannten KI-Werkzeugen aus.</li>
+<li><b>Beenden:</b> Im Spiel unter „Rückmeldung“, „Meine Meldungen“, „Spielanalyse“. Dann endet die Aufzeichnung sofort, und was noch nicht gesendet ist, wird auf deinem Gerät gelöscht. Schon Gesendetes können wir dir nicht zuordnen und deshalb nicht einzeln heraussuchen.</li>
+</ul>
 <h2>Spielstand</h2>
 <p>Dein Spielstand liegt nur auf deinem Gerät, in der App oder im Speicher deines Browsers. Er ist für das Spiel notwendig und verschwindet, wenn du die App oder die Websitedaten löschst.</p>
 <h2>Deine Rechte</h2>

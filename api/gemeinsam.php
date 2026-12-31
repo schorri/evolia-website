@@ -41,7 +41,7 @@ function ablage(): string {
     $vorgabe = getenv('EVOLIA_FEEDBACK_ABLAGE');
     $pfad = $vorgabe ?: dirname(oeffentlich()) . '/' . ORDNER;
     if (strpos($pfad . '/', oeffentlich() . '/') === 0) fehler(503, 'ablage');
-    foreach (['', '/meldungen', '/zugaenge', '/einladungen', '/ids', '/raten', '/einmal', '/eingang', '/ansicht'] as $u) {
+    foreach (['', '/meldungen', '/zugaenge', '/einladungen', '/ids', '/raten', '/einmal', '/eingang', '/ansicht', '/analyse'] as $u) {
         if (!is_dir($pfad . $u) && !@mkdir($pfad . $u, 0700, true) && !is_dir($pfad . $u)) fehler(503, 'ablage');
     }
     if (!is_file("$pfad/.htaccess")) @file_put_contents("$pfad/.htaccess", "Require all denied\n");
@@ -104,6 +104,8 @@ function raeumeAuf(): int {
         if (!empty($d['pfad'])) { entferne(ablage() . '/meldungen/' . $d['pfad']); $weg++; }
         @unlink($f);
     }
+    // Spieldaten bleiben höchstens 21 Tage, bei kürzerer Frist kürzer (ANALYSE_TAGE in feedback/analyse.php).
+    $bis = $jetzt - min(21, fristGilt($e) ? $e['aufbewahrungTage'] : 21) * 86400; foreach (alle('analyse') as $f) if ((lies($f)['tag'] ?? 0) < $bis) @unlink($f);
     foreach (alle('ansicht') as $f) if ((lies($f)['bis'] ?? 0) < $jetzt) @unlink($f);
     foreach (alle('einladungen') as $f) if ((lies($f)['bis'] ?? 0) < $jetzt) @unlink($f);
     foreach (alle('raten') as $f) if (filemtime($f) < $jetzt - 86400) @unlink($f);

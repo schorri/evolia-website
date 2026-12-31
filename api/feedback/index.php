@@ -8,6 +8,7 @@ declare(strict_types=1);
  *   Webdemo     aktion=anmelden  zugang                  ohne Code, die Anmeldung unter /testen/ genügt
  *               aktion=melden    zugang, id, meldung, [bild], [stand]
  *               aktion=fassung   angebot                 nennt die jüngste freigegebene Testfassung, ohne Zugang und ohne etwas zu speichern
+ *               aktion=analyse   buendel, App: zugang    freiwillige Spielanalyse, nur bekannte Ereignisse, ohne Bezug zum Zugang (analyse.php)
  *   Ansicht     Seitenaufruf im Browser, geschützt durch einen Code per E-Mail (ansicht.php)
  *   Auswertung  auftrag=<JSON>   unterschrift=<Base64>   nur mit dem privaten Schlüssel, der nie auf diesem Server liegt
  *
@@ -17,6 +18,7 @@ declare(strict_types=1);
 define('EVOLIA', true); define('EVOLIA_FEEDBACK', true);
 require __DIR__ . '/../gemeinsam.php';
 require __DIR__ . '/../tester.php';
+require __DIR__ . '/analyse.php';
 
 const APP_URSPRUNG = 'https://localhost';
 const ARTEN = ['fehler', 'unverstaendlich', 'idee', 'gefaellt', 'sonstiges'];
@@ -162,7 +164,7 @@ function melden(): void {
 function lage(): array {
     $w = oeffentlich(); $orte = [];
     for ($p = $w, $i = 0; $i < 4 && $p !== '/' && $p !== '.'; $p = dirname($p), $i++) $orte[] = ['pfad' => $p, 'lesbar' => @is_readable($p), 'beschreibbar' => @is_writable($p), 'webordner' => array_values(array_filter(['httpdocs', 'httpsdocs', 'logs', 'private', '.htaccess', 'index.php', 'index.html'], fn($n) => @file_exists("$p/$n")))];
-    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'mail' => function_exists('mail') && ini_get('sendmail_path') !== '', 'post' => postlage(), 'frei' => @disk_free_space($w) ?: null];
+    return ['php' => PHP_VERSION, 'sapi' => PHP_SAPI, 'https' => ($_SERVER['HTTPS'] ?? '') !== '' && ($_SERVER['HTTPS'] ?? '') !== 'off', 'openBasedir' => ini_get('open_basedir'), 'orte' => $orte, 'grenzen' => ['upload' => ini_get('upload_max_filesize'), 'post' => ini_get('post_max_size'), 'uploads' => ini_get('file_uploads')], 'zeit' => time(), 'mail' => function_exists('mail') && ini_get('sendmail_path') !== '', 'post' => postlage(), 'frei' => @disk_free_space($w) ?: null, 'bilder' => function_exists('imagecreatefromwebp') && function_exists('imagejpeg')];
 }
 function verwalte(array $a): void {
     $d = is_array($a['daten'] ?? null) ? $a['daten'] : [];
@@ -173,7 +175,7 @@ function verwalte(array $a): void {
     switch ($a['aktion']) {
         case 'stand':
             $n = 0; foreach (alle('ids') as $f) if (!empty(lies($f)['pfad'])) $n++;
-            antworte(['ok' => true, 'einstellungen' => ohneAdresse(einstellungen()), 'meldungen' => $n, 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
+            antworte(['ok' => true, 'einstellungen' => ohneAdresse(einstellungen()), 'meldungen' => $n, 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'analyse' => count(alle('analyse')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
         case 'einstellen':
             $e = einstellungen();
             if (isset($d['aufbewahrungTage'])) { if (!is_int($d['aufbewahrungTage']) || $d['aufbewahrungTage'] < 0 || $d['aufbewahrungTage'] > 365) fehler(422, 'aufbewahrungTage'); $e['aufbewahrungTage'] = $d['aufbewahrungTage']; }
@@ -207,9 +209,13 @@ function verwalte(array $a): void {
             if (!$i || empty($i['pfad'])) fehler(404, 'id');
             $dateien = []; foreach (dateienVon($i['pfad']) as $n) $dateien[$n] = base64_encode((string) file_get_contents(ablage() . '/meldungen/' . $i['pfad'] . "/$n"));
             antworte(['ok' => true, 'dateien' => $dateien]);
+        case 'analyse':
+            antworte(['ok' => true, 'auswertung' => auswertung(), 'buendel' => count(alle('analyse'))]);
         case 'loeschen':
             // Eine einzelne Meldung bleibt als leere Kennung stehen, damit ein Handy sie nicht noch einmal ablegt. Bei einer Test-ID verschwindet alles samt Zugang.
             $n = 0; $wen = (string) ($d['testId'] ?? ''); $id = (string) ($d['id'] ?? '');
+            // Technische Prüfungen der Spielanalyse tragen ein Kennzeichen und lassen sich deshalb wieder entfernen.
+            if (($d['analyse'] ?? '') === 'probe') foreach (alle('analyse') as $f) if (!empty(lies($f)['probe']) && @unlink($f)) $n++;
             if ($wen !== '') $n = loescheTester($wen);
             elseif (preg_match('/^[0-9a-f-]{36}$/', $id) && ($i = lies(ablage() . "/ids/$id.json"))) { if (!empty($i['pfad'])) { leere(ablage() . "/ids/$id.json", $i); $n++; } leereOrdner(); }
             antworte(['ok' => true, 'geloescht' => $n]);
@@ -239,5 +245,5 @@ if (isset($_POST['auftrag'])) verwalte(auftrag());
 // Für den Hinweis im Spiel. Nur die Versionsnummer, die auch in der Update-Mail steht.
 if (($_POST['aktion'] ?? '') === 'fassung') antworte(['ok' => true, 'version' => aktuelle(($_POST['angebot'] ?? '') === 'web' ? 'web' : 'apk')['version'] ?? null]);
 sperre();
-switch ($_POST['aktion'] ?? '') { case 'anmelden': anmelden(); case 'melden': melden(); }
+switch ($_POST['aktion'] ?? '') { case 'anmelden': anmelden(); case 'melden': melden(); case 'analyse': nimmAnalyse(); }
 fehler(400, 'aktion');
