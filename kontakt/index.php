@@ -8,6 +8,7 @@ declare(strict_types=1);
 define('EVOLIA', true);
 require __DIR__ . '/../api/gemeinsam.php';
 require __DIR__ . '/../api/tester.php';
+require __DIR__ . '/../api/angaben.php';
 
 const NACHRICHT = 4000, FRUEHESTENS = 3, SPAETESTENS = 7200;
 
@@ -20,7 +21,7 @@ function empfaenger(): string { $e = einstellungen(); return (string) (($e['kont
 
 function seite(string $hinweis = '', int $code = 200, string $von = '', string $text = '', bool $fertig = false): void {
     http_response_code($code); header('Content-Type: text/html; charset=utf-8'); header('Referrer-Policy: same-origin');
-    header("Content-Security-Policy: default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'none'; img-src 'self'; font-src 'self'; style-src 'self'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'"); mitAngaben();
     $kasten = $hinweis === '' ? '' : '<p class="hinweis" role="' . ($fertig ? 'status' : 'alert') . '">' . h($hinweis) . '</p>';
     $formular = $fertig || empfaenger() === '' ? '' : '<form method="post" action="./#formular"><label for="von">Deine E-Mail-Adresse</label><input id="von" name="von" type="email" autocomplete="email" inputmode="email" maxlength="190" required value="' . h($von) . '">'
         . '<label for="text">Deine Nachricht</label><textarea id="text" name="text" rows="7" maxlength="' . NACHRICHT . '" required>' . h($text) . '</textarea>'
@@ -42,8 +43,7 @@ function seite(string $hinweis = '', int $code = 200, string $von = '', string $
 <body>
 <main>
 <a class="marke" href="/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA, zur Startseite" width="124" height="26"></a>
-<!-- ENTWURF: Vor der Veröffentlichung alle Stellen in eckigen Klammern ausfüllen, diesen Kommentar und den Hinweis darunter entfernen. -->
-<p class="entwurf"><b>Entwurf.</b> Die markierten Angaben fehlen noch. Diese Seite ist noch nicht veröffentlicht.</p>
+<p class="entwurf">Diese Seite wird gerade eingerichtet. Die markierten Angaben fehlen noch.</p>
 <h1>Kontakt</h1>
 <p>Fragen zu EVOLIA, zum Test oder zu deinen Daten? Schreib uns hier oder an <mark>[öffentliche E-Mail-Adresse]</mark>.</p>
 <section id="formular"><?= $kasten . $formular ?></section>

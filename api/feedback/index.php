@@ -37,7 +37,7 @@ function postlage(): array {
     return ['hinweis' => lies(ablage() . '/post.json'), 'anforderungen' => array_map(fn($t) => date('c', $t), lies(ablage() . '/raten/' . hash('sha256', 'ansicht alle') . '.json') ?? []), 'offeneCodes' => $codes, 'anmeldungen' => $zu];
 }
 /** Die Adresse verlässt den Server nicht wieder. */
-function ohneAdresse(array $e): array { foreach (['email', 'kontakt'] as $n) $e[$n] = ($e[$n] ?? '') !== ''; return $e; }
+function ohneAdresse(array $e): array { foreach (['email', 'kontakt'] as $n) $e[$n] = ($e[$n] ?? '') !== ''; $e['angaben'] = array_keys(array_filter($e['angaben'] ?? [])); return $e; }
 
 function dateienVon(string $pfad): array { return array_values(array_diff(scandir(ablage() . '/meldungen/' . $pfad) ?: [], ['.', '..'])); }
 /** Die leere Kennung bleibt bis zur Frist stehen, damit ein Handy die Meldung nicht noch einmal ablegt. */
@@ -175,6 +175,7 @@ function verwalte(array $a): void {
             if (is_string($d['email'] ?? null)) { if ($d['email'] !== '' && !filter_var($d['email'], FILTER_VALIDATE_EMAIL)) fehler(422, 'email'); if ($d['email'] !== ($e['email'] ?? '')) foreach (alle('ansicht') as $f) @unlink($f); $e['email'] = $d['email']; }
             // Dorthin geht das Kontaktformular. Ohne eigene Angabe nimmt es die Adresse darüber.
             if (is_string($d['kontakt'] ?? null)) { if ($d['kontakt'] !== '' && !filter_var($d['kontakt'], FILTER_VALIDATE_EMAIL)) fehler(422, 'kontakt'); $e['kontakt'] = $d['kontakt']; }
+            if (is_array($d['angaben'] ?? null)) { require_once __DIR__ . '/../angaben.php'; $a = []; foreach (ANGABEN as $n) { $w = $d['angaben'][$n] ?? ''; if (!is_string($w) || strlen($w) > 300) fehler(422, "angaben.$n"); $a[$n] = trim($w); } $e['angaben'] = $a; }
             if (isset($d['offen'])) $e['offen'] = $d['offen'] === true;
             if ($e['offen'] && !fristGilt($e)) fehler(422, 'loeschfrist');
             sichere(ablage() . '/einstellungen.json', $e);

@@ -1,3 +1,11 @@
+<?php
+declare(strict_types=1);
+define('EVOLIA', true);
+require __DIR__ . '/../api/gemeinsam.php';
+require __DIR__ . '/../api/angaben.php';
+header('Content-Type: text/html; charset=utf-8');
+mitAngaben();
+?>
 <!doctype html>
 <html lang="de">
 <head>
@@ -13,12 +21,11 @@
 <body>
 <main>
 <a class="marke" href="/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA, zur Startseite" width="124" height="26"></a>
-<!-- ENTWURF: Vor der Veröffentlichung alle Stellen in eckigen Klammern ausfüllen, diesen Kommentar und den Hinweis darunter entfernen. -->
-<p class="entwurf"><b>Entwurf.</b> Die markierten Angaben fehlen noch. Diese Seite ist noch nicht veröffentlicht.</p>
+<p class="entwurf">Diese Seite wird gerade eingerichtet. Die markierten Angaben fehlen noch.</p>
 <h1>Datenschutz</h1>
-<p>Stand: <mark>[Datum der Veröffentlichung]</mark></p>
+<p>Stand: 31. Dezember 2026</p>
 <h2>Verantwortlich</h2>
-<p><mark>[Vor- und Nachname, Anschrift]</mark><br>E-Mail: <mark>[öffentliche E-Mail-Adresse]</mark></p>
+<p><mark>[Vor- und Nachname]</mark><br><mark>[Straße und Hausnummer]</mark><br><mark>[Postleitzahl und Ort]</mark><br><mark>[Land]</mark><br>E-Mail: <mark>[öffentliche E-Mail-Adresse]</mark></p>
 <h2>Besuch der Website</h2>
 <p>Die Website liegt bei netcup GmbH, Emmy-Noether-Straße 10, 76131 Karlsruhe. Beim Aufruf verarbeitet der Webserver technisch notwendige Daten, vor allem IP-Adresse, Zeitpunkt, aufgerufene Seite und Angaben des Browsers. Das ist nötig, um die Seite auszuliefern und den Betrieb zu sichern (Art. 6 Abs. 1 Buchst. f DSGVO).</p>
 <p>Zugriffsprotokolle mit deiner IP-Adresse speichert netcup nach eigener Angabe höchstens 14 Tage. Wir haben mit netcup einen Vertrag zur Auftragsverarbeitung geschlossen.</p>

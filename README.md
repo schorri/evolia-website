@@ -19,4 +19,4 @@ Nach dem ersten Hochladen ist die Anmeldung geschlossen, und es liegt keine Fass
 
 ## Impressum, Datenschutz und Kontakt
 
-Die drei Seiten sind Entwürfe. Alles in eckigen Klammern fehlt noch und muss schorri angeben. Erst danach dürfen sie auf `main`, denn `main` geht sofort online. Das Kontaktformular verschickt nur eine E-Mail und speichert weder Adresse noch Text. Das Postfach steht in den privaten Einstellungen des Servers.
+Name, Anschrift und E-Mail stehen nie in diesem öffentlichen Repository. Die Platzhalter in eckigen Klammern füllt `api/angaben.php` beim Aufruf aus den privaten Einstellungen des Servers. Von schorri am 31.12.2026 freigegeben. Das Kontaktformular verschickt nur eine E-Mail und speichert weder Adresse noch Text. Das Postfach steht in den privaten Einstellungen des Servers.
