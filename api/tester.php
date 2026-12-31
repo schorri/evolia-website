@@ -50,6 +50,33 @@ function testerZurKennung($k): ?array { if (is_string($k) && preg_match('/^[0-9a
 function darfRein(array $t): bool { return $t['lage'] === 'zugelassen' && (!empty($t['aktiv']) || ($t['bis'] ?? 0) > time()); }
 function codeEingeloest(array $t): bool { foreach (alle('zugaenge') as $f) { $z = lies($f); if ($z && ($z['art'] ?? '') !== 'web' && $z['einladung'] === ($t['nr'] ?? '-')) return true; } return false; }
 
+/* ---------- App verbinden ---------- */
+
+const GERAETE = 5;
+/** Erst ab dieser Fassung kennt die App „App verbinden“. Bis sie bereitliegt, sprechen Seite und E-Mail nur vom Testcode. */
+const VERBINDET_AB = 525180;
+function appVerbindet(): bool { return preg_match('/^0\.1\.(\d+)-/', (string) (aktuelle('apk')['version'] ?? ''), $m) === 1 && (int) $m[1] >= VERBINDET_AB; }
+/** Dieselbe vierstellige Zahl steht in der App und auf der Testseite. So verbindet niemand aus Versehen ein fremdes Gerät. */
+function kennzahl(string $hash): string { return sprintf('%04d', hexdec(substr($hash, 0, 8)) % 10000); }
+/** Höchstens fünf Apps je Tester. Eine weitere löst die ab, die sich am längsten nicht gemeldet hat. */
+function machePlatz(string $nr): void {
+    $da = array_filter(array_map('lies', alle('zugaenge')), fn($z) => $z && $z['einladung'] === $nr && ($z['art'] ?? '') !== 'web' && !$z['widerrufen']); usort($da, fn($a, $b) => ($a['zuletzt'] ?? $a['seit']) <=> ($b['zuletzt'] ?? $b['seit']));
+    foreach (array_slice($da, 0, max(0, count($da) - GERAETE + 1)) as $z) widerrufe($z['testId']);
+}
+/** `verbunden`, `fremd`, `zuoft`. Die App kennt ihr Geheimnis allein, hier kommt nur dessen Prüfsumme an. */
+function verbindeApp(array $t, string $hash): string {
+    if ($z = zugangZu($hash)) return gehoertZu($t, $z) ? 'verbunden' : 'fremd';
+    if (!erlaubt("verbinden {$t['id']}", [3600 => 10])) return 'zuoft';
+    machePlatz($t['nr']); neuerZugang($hash, $t['nr'], !empty($t['probe']), 'app'); return 'verbunden';
+}
+function gehoertZu(array $t, array $z): bool { return !$z['widerrufen'] && in_array($z['einladung'], $t['nrs'] ?? [], true); }
+/** Ein frischer Testcode zur bestehenden Einladung. Der Server kennt nur Prüfsummen, deshalb lässt sich ein alter Code nicht noch einmal zeigen, er verfällt. */
+function frischerTestcode(array $t): ?array {
+    if (!erlaubt("testcode {$t['id']}", [3600 => 6])) return null;
+    foreach (alle('einladungen') as $f) { $e = lies($f); if ($e && $e['nr'] === $t['nr'] && !isset($e['zugang'])) @unlink($f); }
+    $e = neueEinladung(EINLADUNG_TAGE, !empty($t['probe']), $t['nr']); $t = tester($t['id']); $t['bis'] = time() + EINLADUNG_TAGE * 86400; $t['wunsch'] = false; sichereTester($t); return $e + ['tester' => $t];
+}
+
 /* ---------- Anmeldung mit Code per E-Mail ---------- */
 
 /**
@@ -131,7 +158,7 @@ function einladungText(array $t, string $code): string {
     return "Hallo!\r\n\r\nDu bist beim geschlossenen Test von EVOLIA dabei.\r\n\r\nDeine Testseite: " . TESTEN . "?e={$t['kennung']}\r\nDer Link gilt bis zum $bis. Öffne ihn am besten in dem Browser, in dem du deine Adresse bestätigt hast, dann bist du gleich drin. Sonst schicken wir dir zur Sicherheit einen kurzen Anmeldecode.\r\n\r\n"
         . ($web ? "Webdemo: Sie läuft ohne Installation in Safari auf dem iPhone und in Chrome auf Android. Öffne die Testseite auf deinem Handy und tippe auf „Webdemo starten“.\r\n\r\n" : '')
         . ($apk ? "Android-App: Lade sie auf der Testseite herunter, öffne die Datei und erlaube die Installation, wenn dein Handy danach fragt.\r\n\r\n" : '')
-        . "Dein persönlicher Testcode: $code\r\nEr gilt einmal und bis zum $bis. " . ($apk ? 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.' . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '') : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')
+        . "Dein persönlicher Testcode: $code\r\nEr gilt einmal und bis zum $bis. " . ($apk ? (appVerbindet() ? 'Du brauchst ihn nur, falls „App verbinden“ in der Android-App einmal nicht klappt.' : 'Du brauchst ihn nur in der Android-App, wenn du dort deine erste Rückmeldung schickst.') . ($web ? ' In der Webdemo genügt deine Anmeldung.' : '') : 'In der Webdemo genügt deine Anmeldung. Hebe den Code für die Android-App auf.')
         . "\r\n\r\nRückmeldungen gibst du im Spiel über die kleine Sprechblase oben rechts.\r\n\r\nBitte gib Link, Code und App nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.\r\n";
 }
 function updateText(array $f, string $art): string { return "Hallo!\r\n\r\nFür den EVOLIA-Test gibt es eine neue Fassung: " . ($art === 'apk' ? 'Android-App' : 'Webdemo') . " {$f['version']}.\r\n\r\n" . implode("\r\n", array_map(fn($x) => "- $x", $f['aenderungen'])) . "\r\n\r\n" . TESTEN . "\r\n\r\n" . ($art === 'apk' ? 'Installiere sie einfach über die vorhandene App. Dein Spielstand bleibt erhalten, lösche die App vorher nicht.' : 'Öffne die Webdemo neu. Dein Spielstand bleibt in diesem Browser erhalten.') . "\r\n"; }
@@ -230,16 +257,16 @@ function raeumeTesterAuf(): void {
 function h($w): string { return htmlspecialchars((string) $w, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
 function datum(int $t, bool $uhr = false): string { return (new DateTime("@$t"))->setTimezone(new DateTimeZone('Europe/Berlin'))->format($uhr ? 'd.m.Y, H:i' : 'd.m.Y') . ($uhr ? ' Uhr' : ''); }
 /** `$kopf` ist fertiges HTML für den Seitenkopf, bisher nur die Vorschau der öffentlichen Startansicht beim Teilen. */
-function testseite(string $titel, string $inhalt, int $code = 200, string $kopf = ''): void {
+function testseite(string $titel, string $inhalt, int $code = 200, string $kopf = '', string $skript = ''): void {
     $e = base64_encode(random_bytes(16)); http_response_code($code);
     header('Content-Type: text/html; charset=utf-8'); header('Referrer-Policy: same-origin');
-    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'nonce-$e'; form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
+    header("Content-Security-Policy: default-src 'none'; img-src 'self' data:; font-src 'self'; style-src 'self' 'nonce-$e';" . ($skript !== '' ? " script-src 'nonce-$e';" : '') . " form-action 'self'; frame-ancestors 'none'; base-uri 'none'");
     echo '<!doctype html><html lang="de"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="robots" content="noindex,nofollow"><meta name="theme-color" content="#052c34"><title>' . h($titel) . ' · EVOLIA</title>' . $kopf . '<link rel="icon" type="image/svg+xml" href="/marke/kompakt/a-zelle/quadrat-klein.svg"><link rel="stylesheet" href="/marke/marke.css"><style nonce="' . $e . '">'
         . '*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}body{margin:0;background:#052c34;color:#e9f6f1;font:400 17px/1.55 var(--schrift-text);-webkit-text-size-adjust:100%}main{max-width:620px;margin:0 auto;padding:calc(20px + env(safe-area-inset-top)) 18px calc(40px + env(safe-area-inset-bottom))}.marke{display:inline-block;padding:6px 0}.marke img{display:block;height:26px;width:auto}'
         . 'h1{font:400 34px/1.1 var(--schrift-titel);margin:22px 0 14px;text-wrap:balance}h2{font:400 23px/1.2 var(--schrift-titel);margin:0 0 6px}a{color:#7fe3c8}p{margin:10px 0}.leise,small{color:#a9c9c4;font-size:15px}.karte{background:#0d3d44;border:1px solid #2c6a6d;border-radius:20px;padding:16px 18px;margin:0 0 14px;overflow-wrap:anywhere}'
-        . 'label{display:block;font-weight:700;margin:4px 0}input{font:inherit;width:100%;min-height:52px;padding:0 18px;border-radius:18px;border:1px solid #4d9793;background:#03222a;color:#fff;margin:4px 0 12px}input.code{letter-spacing:.12em;text-transform:uppercase}input:focus{outline:2px solid #ffcf6b}form{margin:12px 0}'
+        . 'label{display:block;font-weight:700;margin:4px 0}input{font:inherit;width:100%;min-height:52px;padding:0 18px;border-radius:18px;border:1px solid #4d9793;background:#03222a;color:#fff;margin:4px 0 12px}input.code{letter-spacing:.12em;text-transform:uppercase}input.gross{text-align:center;font-size:21px;letter-spacing:.06em;padding:0 6px}.kennzahl{font:400 56px/1 var(--schrift-titel);color:#ffcf6b;text-align:center;letter-spacing:.08em;margin:18px 0}input:focus{outline:2px solid #ffcf6b}form{margin:12px 0}'
         . 'button,.knopf{display:flex;align-items:center;justify-content:center;width:100%;min-height:52px;padding:8px 20px;border:0;border-radius:26px;background:#ffcf6b;color:#2b2107;font:700 17px/1.25 var(--schrift-text);text-align:center;text-decoration:none;cursor:pointer}button.still,.knopf.still{background:none;border:1px solid #4d9793;color:#d8f3ea;font-weight:600}button.gefahr{background:none;border:1px solid #ff9f8a;color:#ffd2c8}:focus-visible{outline:3px solid #fff;outline-offset:2px}'
         . 'summary{min-height:48px;display:flex;align-items:center;cursor:pointer;color:#7fe3c8;font-weight:700}summary::before{content:"+";width:22px}details[open]>summary::before{content:"–"}ol,ul{margin:6px 0;padding-left:22px}li{margin:4px 0}.reihe{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:10px}.reihe form{margin:4px 0}.reihe>.karte{margin:0}.reihe+h2{margin-top:20px}.zahl{font:400 30px/1 var(--schrift-titel);color:#ffcf6b;display:block}.hinweis{border-color:#ffcf6b}.fuss{margin-top:30px;font-size:15px}.fuss a{display:inline-block;padding:10px 14px 10px 0}'
-        . '</style></head><body><main><a class="marke" href="/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA" width="124" height="26"></a>' . $inhalt . '<p class="fuss"><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/kontakt/">Kontakt</a></p></main></body></html>';
+        . '</style></head><body><main><a class="marke" href="/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA" width="124" height="26"></a>' . $inhalt . '<p class="fuss"><a href="/impressum/">Impressum</a><a href="/datenschutz/">Datenschutz</a><a href="/kontakt/">Kontakt</a></p></main>' . ($skript !== '' ? '<script nonce="' . $e . '">' . $skript . '</script>' : '') . '</body></html>';
     exit;
 }

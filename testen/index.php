@@ -17,7 +17,10 @@ function wer(): array {
     $k = $_POST['e'] ?? $_GET['e'] ?? ''; if ($t = testerZurKennung($k)) return [$t['id'], $t['email'], $k];
     $a = reineAdresse(is_string($_POST['adresse'] ?? null) ? $_POST['adresse'] : ''); return $a === '' ? ['', '', ''] : [testerId($a), $a, ''];
 }
-function versteckt(string $adresse, string $kennung): string { return $kennung !== '' ? '<input type="hidden" name="e" value="' . h($kennung) . '">' : '<input type="hidden" name="adresse" value="' . h($adresse) . '">'; }
+/** Eine App bittet um Verbindung. Der Wunsch übersteht die Anmeldung, geändert wird erst nach dem Tipp auf „Verbinden“. */
+function wunsch(): string { $v = $_POST['v'] ?? $_GET['verbinden'] ?? ''; return is_string($v) && preg_match('/^[0-9a-f]{64}$/', $v) ? $v : ''; }
+function mitWunsch(): string { return wunsch() !== '' ? '<input type="hidden" name="v" value="' . wunsch() . '">' : ''; }
+function versteckt(string $adresse, string $kennung): string { return mitWunsch() . ($kennung !== '' ? '<input type="hidden" name="e" value="' . h($kennung) . '">' : '<input type="hidden" name="adresse" value="' . h($adresse) . '">'); }
 
 /** Vorschau beim Teilen von /testen/, etwa in WhatsApp. Nur auf der öffentlichen Startansicht, nie auf persönlichen Seiten oder Einladungen. */
 const TEILEN = '<meta name="description" content="Wir suchen die ersten Tester für EVOLIA. Frag hier deinen Zugang zum geschlossenen Alpha-Test an."><meta property="og:type" content="website"><meta property="og:site_name" content="EVOLIA"><meta property="og:locale" content="de_DE"><meta property="og:url" content="https://evolia.phi-link.de/testen/"><meta property="og:title" content="EVOLIA · Tester gesucht"><meta property="og:description" content="Wir suchen die ersten Tester für EVOLIA. Frag hier deinen Zugang zum geschlossenen Alpha-Test an."><meta property="og:image" content="https://evolia.phi-link.de/bilder/teilen-tester.jpg"><meta property="og:image:type" content="image/jpeg"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Zwei Zellen im Wasser, darunter Tester gesucht"><meta name="twitter:card" content="summary_large_image">';
@@ -25,8 +28,8 @@ function start(string $hinweis = '', int $code = 200): void {
     $offen = testeinstellungen()['anmeldungOffen'];
     testseite('Testen', '<h1>EVOLIA testen</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '')
         . '<p>' . ($offen ? 'Hilf mit, EVOLIA besser zu machen. Gib deine E-Mail-Adresse ein und bestätige sie mit einem Code. Danach entscheidet schorri über deine Anfrage.' : 'Der Test ist geschlossen, neue Anfragen nehmen wir gerade nicht an. Wenn du schon eingeladen bist, melde dich hier an.') . '</p>'
-        . '<form method="post" action="./"><label for="a">E-Mail-Adresse</label><input id="a" name="adresse" type="email" autocomplete="email" inputmode="email" maxlength="190" required><button name="aktion" value="code">Code schicken</button></form>'
-        . '<p class="leise">Mitmachen kannst du ab 16 Jahren. Wir nutzen die Adresse nur für diesen Test, nicht für Werbung. Gespeichert wird sie erst, wenn du sie bestätigst. Mehr dazu unter <a href="/datenschutz/#test">Datenschutz</a>.</p>', $code, $_SERVER['REQUEST_METHOD'] === 'GET' && !array_intersect(['e', 'demo', 'datei'], array_keys($_GET)) && $code === 200 ? TEILEN : '');
+        . '<form method="post" action="./"><label for="a">E-Mail-Adresse</label><input id="a" name="adresse" type="email" autocomplete="email" inputmode="email" maxlength="190" required>' . mitWunsch() . '<button name="aktion" value="code">Code schicken</button></form>'
+        . '<p class="leise">Mitmachen kannst du ab 16 Jahren. Wir nutzen die Adresse nur für diesen Test, nicht für Werbung. Gespeichert wird sie erst, wenn du sie bestätigst. Mehr dazu unter <a href="/datenschutz/#test">Datenschutz</a>.</p>', $code, $_SERVER['REQUEST_METHOD'] === 'GET' && !array_intersect(['e', 'demo', 'datei', 'verbinden'], array_keys($_GET)) && $code === 200 ? TEILEN : '');
 }
 function codeseite(string $adresse, string $kennung, string $hinweis, bool $falsch = false): void {
     testseite('Code eingeben', '<h1>Code eingeben</h1><p' . ($falsch ? ' class="karte hinweis" role="alert"' : '') . '>' . h($hinweis) . '</p><form method="post" action="./">' . versteckt($adresse, $kennung) . '<label for="c">Code aus der E-Mail</label><input class="code" id="c" name="code" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="12" required><button name="aktion" value="einloesen">Weiter</button></form>'
@@ -59,7 +62,7 @@ function loeseCodeEin(): void {
     }
     // Der Browser merkt sich die bestätigte Adresse schon jetzt. Hinein kommt er erst mit der Freigabe, dann aber ohne zweiten Code.
     if (in_array($t['lage'], ['offen', 'zugelassen'], true)) beginneSitzung('sitzungen', KEKS_TESTER, '/', SITZUNG_TAGE, ['tester' => $id]);
-    if (darfRein($t)) { $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); header('Location: ./', true, 303); exit; }
+    if (darfRein($t)) { $t['aktiv'] = true; $t['zuletzt'] = time(); sichereTester($t); header('Location: ./' . (wunsch() !== '' ? '?verbinden=' . wunsch() : ''), true, 303); exit; }
     standseite($t);
 }
 /** Für alle, die ihre Adresse bestätigt haben, aber nicht oder nicht mehr hineinkommen. */
@@ -89,11 +92,27 @@ function testerseite(array $t, string $hinweis = ''): void {
     $apk = aktuelle('apk'); $web = aktuelle('web'); $iphone = preg_match('/iPhone|iPad|Macintosh/', (string) ($_SERVER['HTTP_USER_AGENT'] ?? '')) === 1; $karten = [$apk ? apkKarte($apk) : '', $web ? webKarte($web) : '']; if ($iphone) $karten = array_reverse($karten);
     $alt = ''; foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) foreach (array_slice(fassungen()[$a], 1) as $f) $alt .= '<li>' . $n . ' ' . h($f['version']) . ', ' . datum($f['datum']) . ($f['aenderungen'] ? ': ' . h(implode(' ', $f['aenderungen'])) : '') . '</li>';
     testseite('Deine Testseite', '<h1>Deine Testseite</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '') . (implode('', $karten) ?: '<p class="karte">Gerade liegt keine Testfassung bereit. Du bekommst eine E-Mail, sobald es losgeht.</p>')
-        . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p><p class="leise">' . ($apk ? (codeEingeloest($t) ? 'Dein Testcode für die App ist eingelöst.' : (($t['bis'] ?? 0) > time() ? 'Dein Testcode für die App steht in deiner Einladung und gilt bis zum ' . datum($t['bis']) . '. Der Download verbraucht ihn nicht.' : 'Dein Testcode für die App ist abgelaufen.')) : '') . ($web ? ' In der Webdemo brauchst du keinen Code.' : '') . '</p>'
-        . ($apk && !codeEingeloest($t) && ($t['bis'] ?? 0) <= time() ? erneuern($t['kennung'], !empty($t['wunsch'])) : '') . '</section>'
+        . '<section class="karte"><h2>Deine Rückmeldung zählt</h2><p>Tippe im Spiel auf die kleine Sprechblase oben rechts. Du kannst schreiben, die Stelle im Bild einkreisen und vor dem Senden alles ansehen.</p>' . ($web ? '<p class="leise">In der Webdemo genügt deine Anmeldung hier.</p>' : '') . ($apk ? appZugang($t) : '') . '</section>'
         . dankKarte($t)
         . ($alt !== '' ? '<details class="karte"><summary>Frühere Fassungen</summary><ul>' . $alt . '</ul></details>' : '')
         . '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form><form method="post" action="./"><button class="gefahr" name="aktion" value="beenden">Teilnahme beenden und Daten löschen</button></form>');
+}
+function testcodeKnopf(): string { return '<form method="post" action="./"><button class="still" name="aktion" value="testcode">Testcode anzeigen</button></form>'; }
+/** Wie die App zu diesem Tester findet: mit einem Tipp in der App, ersatzweise mit einem Code von hier. */
+function appZugang(array $t): string {
+    $da = codeEingeloest($t); if (!appVerbindet()) return '<p class="leise">' . ($da ? 'Deine App ist verbunden. Für ein weiteres Handy oder nach einer Neuinstallation holst du dir hier einen neuen Testcode.' : 'Die App fragt bei deiner ersten Rückmeldung einmal nach einem Testcode. Du bekommst ihn hier.') . '</p>' . testcodeKnopf();
+    return '<p class="leise">' . ($da ? 'Deine App ist verbunden.' : 'Tippe in der App einmal auf „App verbinden“. Einen Code brauchst du dafür nicht.') . '</p><details><summary>Verbinden klappt nicht?</summary><p class="leise">Dann trage in der App unter „Meine Meldungen“ einen Testcode ein.</p>' . testcodeKnopf() . '</details>';
+}
+function testcodeseite(array $e): void {
+    testseite('Dein Testcode', '<h1>Dein Testcode</h1><p>Trage ihn in der App ein, wenn sie danach fragt. Er gilt für ein Handy und bis zum ' . datum($e['tester']['bis']) . '.</p><input class="code gross" id="t" readonly aria-label="Dein Testcode" value="' . h($e['code']) . '"><button id="k" type="button">Kopieren</button><p class="leise" role="status" id="s">Der Code aus deiner E-Mail gilt damit nicht mehr. Wir zeigen diesen hier nur einmal.</p><p>In der App: kleine Sprechblase oben rechts, dann „Meine Meldungen“, dort den Code einfügen und auf „Code übernehmen“ tippen.</p><p><a class="knopf still" href="./">Zurück zur Testseite</a></p>', 200, '',
+        'const t=document.getElementById("t"),s=document.getElementById("s");document.getElementById("k").addEventListener("click",async()=>{let gut=false;try{await navigator.clipboard.writeText(t.value);gut=true}catch{t.focus();t.select();try{gut=document.execCommand("copy")}catch{}}s.textContent=gut?"Kopiert. Füge ihn jetzt in der App ein.":"Halte den Code gedrückt und wähle „Kopieren“."})');
+}
+/** Ändert nichts. Verbunden wird erst mit dem Knopf, danach führt der Link in die App zurück und gibt ihr nichts mit. */
+function verbindeseite(array $t, string $v): void {
+    $z = zugangZu($v);
+    if ($z && gehoertZu($t, $z)) testseite('App verbunden', '<h1>Deine App ist verbunden</h1><p>Kehre jetzt zu EVOLIA zurück. Wartende Rückmeldungen gehen dort von selbst los.</p><p><a class="knopf" href="intent://verbunden#Intent;scheme=evolia;package=io.github.schorri.evolia;end">Zurück zu EVOLIA</a></p><p class="leise">Öffnet sich die App nicht, wechsle selbst zu ihr.</p>');
+    if ($z) testseite('Nicht möglich', '<h1>Diese Verbindung gilt nicht mehr</h1><p>Öffne EVOLIA und tippe dort noch einmal auf „App verbinden“.</p><p><a href="./">Zur Testseite</a></p>', 409);
+    testseite('App verbinden', '<h1>App verbinden</h1><p>Steht in deiner App dieselbe Zahl?</p><p class="kennzahl">' . kennzahl($v) . '</p><form method="post" action="./">' . mitWunsch() . '<button name="aktion" value="verbinden">Ja, verbinden</button></form><p><a class="knopf still" href="./">Nein, abbrechen</a></p><p class="leise">Danach kann diese App Rückmeldungen für dich schicken. Verbinde nur dein eigenes Handy.</p>');
 }
 /** Was es für hilfreiche Rückmeldungen gibt, wie weit dieser Tester ist, und der freiwillige Name für den Abspann. */
 function dankKarte(array $t): string {
@@ -126,6 +145,11 @@ if ($methode === 'POST') {
             $t = testerZurKennung($_POST['e'] ?? ''); if ($t && $t['lage'] === 'zugelassen' && empty($t['wunsch']) && ($t['bis'] ?? 0) <= time()) { $t['wunsch'] = true; sichereTester($t); meldeAntrag(); verschickeWartendes(); }
             testseite('Bitte notiert', '<h1>Danke, wir haben es notiert</h1><p>Wenn schorri zustimmt, bekommst du eine neue Einladung per E-Mail.</p><p><a href="./">Zur Testseite</a></p>');
         case 'abmelden': beendeSitzung('sitzungen', KEKS_TESTER, '/'); header('Location: ./', true, 303); exit;
+        case 'testcode': if (!$ich) start(); $e = frischerTestcode($ich); if (!$e) testerseite($ich, 'Du hast gerade mehrere Codes geholt. Versuche es in einer Stunde noch einmal.'); testcodeseite($e);
+        case 'verbinden':
+            if (!$ich) start(); $v = wunsch(); if ($v === '') testerseite($ich, 'Das hat nicht geklappt. Tippe in der App noch einmal auf „App verbinden“.');
+            if (verbindeApp($ich, $v) === 'zuoft') testerseite($ich, 'Du hast gerade mehrere Apps verbunden. Versuche es in einer Stunde noch einmal.');
+            header("Location: ./?verbinden=$v", true, 303); exit;
         case 'name':
             if (!$ich) start(); $t = tester($ich['id']); $t['name'] = reinerName(feld('name', 400)); sichereTester($t);
             testerseite($t, $t['name'] === '' ? 'Gespeichert. Wir nennen dich nicht im Abspann.' : 'Gespeichert. Im Abspann würdest du „' . $t['name'] . '“ heißen.');
@@ -138,11 +162,13 @@ if (!in_array($methode, ['GET', 'HEAD'], true)) { header('Allow: GET, HEAD, POST
 if ($ich) {
     if (($ich['zuletzt'] ?? 0) < time() - 86400) { sperre(); if ($neu = tester($ich['id'])) { $neu['zuletzt'] = time(); sichereTester($neu); } }
     if (($_GET['datei'] ?? '') === 'apk') ladeApk();
+    if (wunsch() !== '') verbindeseite($ich, wunsch());
     testerseite($ich);
 }
 // Wer schon bestätigt ist, sieht den Stand seiner Anfrage. Der Link aus der Einladung einer anderen Adresse geht vor.
 if (($wartet = bestaetigterTester()) && (!($fremd = testerZurKennung($_GET['e'] ?? '')) || $fremd['id'] === $wartet['id'])) standseite($wartet, isset($_GET['datei']) || isset($_GET['demo']) ? 401 : 200);
 if (isset($_GET['datei'])) start('Bitte melde dich zuerst an.', 401);
+if (wunsch() !== '') start('Melde dich kurz an, dann verbindest du deine App.');
 if (isset($_GET['demo'])) start('Die Webdemo ist nur für eingeladene Tester. Bitte melde dich an.', 401);
 if (($_GET['e'] ?? '') !== '') { if ($t = testerZurKennung($_GET['e'])) einladungsseite($t, $t['kennung']); start('Dieser Link gilt nicht mehr. Du kannst dich mit deiner Adresse anmelden.'); }
 start();

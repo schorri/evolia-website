@@ -159,10 +159,10 @@ function nurEinmal(array $a): void { $e = @fopen(ablage() . '/einmal/' . $a['ein
 /* ---------- Zugänge für Rückmeldungen ---------- */
 
 /** Der Code verlässt diese Funktion genau einmal, gespeichert wird nur seine Prüfsumme. */
-function neueEinladung(int $tage, bool $probe = false): array {
-    $code = neuerCode(12); $z = lies(ablage() . '/zaehler.json') ?? ['nr' => 0]; $z['nr']++;
-    sichere(ablage() . '/zaehler.json', $z);
-    $bis = time() + min(60, max(1, $tage)) * 86400; $nr = sprintf('E-%02d', $z['nr']);
+/** Mit `$nr` entsteht ein weiterer Code zu einer bestehenden Einladung. */
+function neueEinladung(int $tage, bool $probe = false, string $nr = ''): array {
+    $code = neuerCode(12); $bis = time() + min(60, max(1, $tage)) * 86400;
+    if ($nr === '') { $z = lies(ablage() . '/zaehler.json') ?? ['nr' => 0]; $z['nr']++; sichere(ablage() . '/zaehler.json', $z); $nr = sprintf('E-%02d', $z['nr']); }
     sichere(ablage() . '/einladungen/' . hash('sha256', $code) . '.json', ['nr' => $nr, 'bis' => $bis, 'probe' => $probe]);
     return ['nr' => $nr, 'code' => implode('-', str_split($code, 4)), 'bis' => gmdate('c', $bis)];
 }
@@ -171,6 +171,8 @@ function neuerZugang(string $hash, string $nr, bool $probe, string $art = 'code'
     sichere(ablage() . "/zugaenge/$testId.json", ['testId' => $testId, 'zugang' => $hash, 'einladung' => $nr, 'art' => $art, 'seit' => time(), 'zuletzt' => null, 'meldungen' => 0, 'widerrufen' => null, 'probe' => $probe]);
     return $testId;
 }
+/** Ein Zugang gilt für ein Gerät. Wer ihn vorzeigt, bekommt nur seine eigene Test-ID zurück. */
+function zugangZu(string $hash): ?array { foreach (alle('zugaenge') as $f) { $z = lies($f); if ($z && hash_equals($z['zugang'], $hash)) return $z; } return null; }
 /** Beendet Zugänge und offene Einladungen zu einer Test-ID oder Einladung. */
 function widerrufe(string $wen): int {
     $n = 0;

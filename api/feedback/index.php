@@ -88,6 +88,11 @@ function webzugang(string $hash): string {
 }
 /** Das Gerät würfelt seinen Zugang selbst. Der Server kennt nur dessen Prüfsumme, eine wiederholte Anfrage ändert nichts. */
 function anmelden(): void {
+    // Eine App ohne Code fragt, ob sie auf der Testseite schon verbunden wurde. Das gelingt auch bei geschlossener Annahme und verrät ohne den geheimen Zugang nichts.
+    if (reinerCode(feld('code', 40)) === '' && !eigenerUrsprung()) {
+        $z = zugangZu(zugangHash()); if (!$z || $z['widerrufen']) fehler(401, 'unverbunden');
+        antworte(['ok' => true, 'testId' => $z['testId'], 'aufbewahrungTage' => einstellungen()['aufbewahrungTage']]);
+    }
     annahmeOffen();
     $wer = 'anmelden ' . hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? ''), salz());
     if (!erlaubt($wer, [3600 => 10]) || !erlaubt('anmelden alle', [3600 => 300])) fehler(429, 'zuoft');
@@ -97,7 +102,7 @@ function anmelden(): void {
     $datei = ablage() . '/einladungen/' . hash('sha256', $code) . '.json';
     $e = lies($datei);
     if (!$e || $e['bis'] < time() || (isset($e['zugang']) && !hash_equals($e['zugang'], $hash))) fehler(403, 'code');
-    if (!isset($e['zugang'])) { $e['zugang'] = $hash; $e['testId'] = neuerZugang($hash, $e['nr'], !empty($e['probe'])); sichere($datei, $e); }
+    if (!isset($e['zugang'])) { machePlatz($e['nr']); $e['zugang'] = $hash; $e['testId'] = neuerZugang($hash, $e['nr'], !empty($e['probe'])); sichere($datei, $e); }
     antworte(['ok' => true, 'testId' => $e['testId'], 'aufbewahrungTage' => einstellungen()['aufbewahrungTage']]);
 }
 
