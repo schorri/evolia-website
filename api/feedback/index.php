@@ -9,7 +9,7 @@ declare(strict_types=1);
  *   Auswertung  auftrag=<JSON>   unterschrift=<Base64>   nur mit dem privaten Schlüssel, der nie auf diesem Server liegt
  *
  * Diese Datei ist öffentlich und enthält kein Geheimnis. Meldungen, Zugänge und Einstellungen liegen außerhalb des öffentlichen Ordners.
- * Ohne festgelegte Löschfrist nimmt der Server nichts an.
+ * Ohne festgelegte Löschfrist nimmt der Server nichts an. Einmal am Tag räumt die erste Anfrage auf, gleich welche. Eine geplante Aufgabe darf die Adresse dafür einfach aufrufen.
  */
 ini_set('display_errors', '0');
 header('Content-Type: application/json; charset=utf-8');
@@ -28,7 +28,9 @@ PEM;
 const ORDNER = 'evolia-feedback-privat';
 const APP_URSPRUNG = 'https://localhost';
 const ARTEN = ['fehler', 'unverstaendlich', 'idee', 'gefaellt', 'sonstiges'];
-const MAX_MELDUNG = 65536, MAX_BILD = 2097152, MAX_STAND = 1048576, MAX_GESAMT = 524288000;
+const MAX_MELDUNG = 65536, MAX_BILD = 2097152, MAX_STAND = 1048576, MAX_GESAMT = 314572800;
+/** Abgeholte Meldungen liegen schon bei der Auswertung. Sie gehen nach einer Woche und, wenn der Platz knapp wird, die ältesten sofort. */
+const GEHOLT_TAGE = 7, KNAPP_AB = 157286400;
 const JE_STUNDE = 12, JE_TAG = 40;
 
 function antworte(array $daten, int $code = 200): void {
@@ -58,6 +60,7 @@ function oeffentlich(): string { return rtrim((string) (realpath((string) $_SERV
 /** Eine Anfrage nach der anderen. Die Sperre endet mit der Anfrage. */
 function sperre(): void {
     static $s = null;
+    if ($s) return;
     $s = fopen(ablage() . '/sperre', 'c');
     if (!$s || !flock($s, LOCK_EX)) fehler(503, 'ablage');
 }
@@ -93,7 +96,10 @@ function erlaubt(string $wer, array $grenzen): bool {
     sichere($datei, $zeiten);
     return true;
 }
-/** Löscht Meldungen nach der Frist, dazu abgelaufene Einladungen, Zähler und Reste abgebrochener Anfragen. */
+/**
+ * Löscht Meldungen nach der Frist, dazu abgelaufene Einladungen, Zähler und Reste abgebrochener Anfragen.
+ * Noch nicht abgeholte Meldungen gehen nie vor der Frist. Ist alles voll, lehnt der Server Neues ab, und es wartet auf dem Handy.
+ */
 function raeumeAuf(): int {
     $e = einstellungen(); $weg = 0; $jetzt = time();
     if (fristGilt($e)) foreach (alle('ids') as $f) {
@@ -101,6 +107,10 @@ function raeumeAuf(): int {
         if (!empty($d['pfad'])) { entferne(ablage() . '/meldungen/' . $d['pfad']); $weg++; }
         @unlink($f);
     }
+    $geholt = [];
+    foreach (alle('ids') as $f) { $d = lies($f); if (!empty($d['pfad']) && !empty($d['geholt'])) $geholt[$f] = $d; }
+    uasort($geholt, fn($a, $b) => $a['zeit'] <=> $b['zeit']);
+    foreach ($geholt as $f => $d) if ($d['geholt'] <= $jetzt - GEHOLT_TAGE * 86400 || groesse() > KNAPP_AB) { leere($f, $d); $weg++; }
     foreach (alle('einladungen') as $f) if ((lies($f)['bis'] ?? 0) < $jetzt) @unlink($f);
     foreach (alle('raten') as $f) if (filemtime($f) < $jetzt - 86400) @unlink($f);
     foreach (glob(ablage() . '/einmal/*') ?: [] as $f) if (filemtime($f) < $jetzt - 900) @unlink($f);
@@ -108,6 +118,20 @@ function raeumeAuf(): int {
     leereOrdner();
     @touch(ablage() . '/aufgeraeumt');
     return $weg;
+}
+/** Die leere Kennung bleibt bis zur Frist stehen, damit ein Handy die Meldung nicht noch einmal ablegt. */
+function leere(string $f, array $d): void { entferne(ablage() . '/meldungen/' . $d['pfad']); $d['pfad'] = ''; sichere($f, $d); }
+/** Die erste Anfrage des Tages räumt auf. */
+function raeumeTaeglichAuf(): void { if ((@filemtime(ablage() . '/aufgeraeumt') ?: 0) < time() - 86400) { sperre(); raeumeAuf(); } }
+/** Belegter Platz je Ordner im eigenen Webspace, nur gezählt. Unlesbares fehlt in der Summe. */
+function platz(): array {
+    $wurzel = dirname(oeffentlich(), 2); $aus = [];
+    foreach ([$wurzel, dirname(oeffentlich())] as $o) foreach (array_diff(@scandir($o) ?: [], ['.', '..']) as $n) {
+        $p = "$o/$n"; if (is_link($p) || $p === dirname(oeffentlich())) continue;
+        $b = 0; if (is_file($p)) $b = (int) @filesize($p); elseif (is_readable($p)) try { foreach (new RecursiveIteratorIterator(new RecursiveDirectoryIterator($p, FilesystemIterator::SKIP_DOTS), RecursiveIteratorIterator::LEAVES_ONLY, RecursiveIteratorIterator::CATCH_GET_CHILD) as $f) if (!$f->isLink()) $b += (int) @$f->getSize(); } catch (Throwable $e) { $b = -1; }
+        $aus[] = ['ordner' => substr($p, strlen($wurzel) + 1), 'bytes' => $b];
+    }
+    return $aus;
 }
 function leereOrdner(): void { foreach (array_merge(glob(ablage() . '/meldungen/*/*', GLOB_ONLYDIR) ?: [], glob(ablage() . '/meldungen/*', GLOB_ONLYDIR) ?: []) as $o) @rmdir($o); }
 
@@ -182,6 +206,7 @@ function melden(): void {
     }
     $stand = anhang('stand', MAX_STAND);
     if ($stand) { $s = json_decode((string) file_get_contents($stand), true, 64); if (!is_array($s) || !is_string($s['evolia-oase'] ?? null) || !is_string($s['evolia-kampagne'] ?? null)) fehler(415, 'stand'); }
+    if (groesse() > KNAPP_AB) raeumeAuf();
     if (groesse() > MAX_GESAMT) fehler(507, 'voll');
 
     $eingang = ablage() . '/eingang/' . bin2hex(random_bytes(8));
@@ -195,7 +220,6 @@ function melden(): void {
     sichere(ablage() . "/ids/$id.json", ['testId' => $testId, 'zeit' => time(), 'pfad' => $pfad]);
     $zugang['zuletzt'] = time(); $zugang['meldungen']++;
     sichere(ablage() . "/zugaenge/$testId.json", $zugang);
-    if ((@filemtime(ablage() . '/aufgeraeumt') ?: 0) < time() - 86400) raeumeAuf();
     antworte(['ok' => true, 'id' => $id, 'doppelt' => false], 201);
 }
 
@@ -220,14 +244,15 @@ function lage(): array {
 function verwalte(array $a): void {
     $d = is_array($a['daten'] ?? null) ? $a['daten'] : [];
     if ($a['aktion'] === 'lage') antworte(['ok' => true, 'lage' => lage()]);
+    if ($a['aktion'] === 'platz') antworte(['ok' => true, 'platz' => platz()]);
     sperre();
     $einmal = @fopen(ablage() . '/einmal/' . $a['einmal'], 'x');
     if (!$einmal) fehler(403, 'wiederholt');
     fclose($einmal);
     switch ($a['aktion']) {
         case 'stand':
-            $n = 0; foreach (alle('ids') as $f) if (!empty(lies($f)['pfad'])) $n++;
-            antworte(['ok' => true, 'einstellungen' => einstellungen(), 'meldungen' => $n, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
+            $n = $g = 0; foreach (alle('ids') as $f) { $i = lies($f); if (!empty($i['pfad'])) { $n++; if (!empty($i['geholt'])) $g++; } }
+            antworte(['ok' => true, 'einstellungen' => einstellungen(), 'meldungen' => $n, 'abgeholt' => $g, 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'bytes' => groesse(), 'zugaenge' => count(alle('zugaenge')), 'einladungen' => count(alle('einladungen')), 'ausserhalb' => strpos(ablage() . '/', oeffentlich() . '/') !== 0]);
         case 'einstellen':
             $e = einstellungen();
             if (isset($d['aufbewahrungTage'])) { if (!is_int($d['aufbewahrungTage']) || $d['aufbewahrungTage'] < 0 || $d['aufbewahrungTage'] > 365) fehler(422, 'aufbewahrungTage'); $e['aufbewahrungTage'] = $d['aufbewahrungTage']; }
@@ -260,6 +285,12 @@ function verwalte(array $a): void {
             if (!$i || empty($i['pfad'])) fehler(404, 'id');
             $dateien = []; foreach (array_diff(scandir(ablage() . '/meldungen/' . $i['pfad']) ?: [], ['.', '..']) as $n) $dateien[$n] = base64_encode((string) file_get_contents(ablage() . '/meldungen/' . $i['pfad'] . "/$n"));
             antworte(['ok' => true, 'dateien' => $dateien]);
+        case 'geholt':
+            // Erst wenn die Auswertung die Dateien gespeichert hat, gilt die Meldung als abgeholt.
+            $f = preg_match('/^[0-9a-f-]{36}$/', (string) ($d['id'] ?? '')) ? ablage() . "/ids/{$d['id']}.json" : ''; $i = $f ? lies($f) : null;
+            if (!$i || empty($i['pfad'])) fehler(404, 'id');
+            if (empty($i['geholt'])) { $i['geholt'] = time(); sichere($f, $i); }
+            antworte(['ok' => true]);
         case 'loeschen':
             // Eine einzelne Meldung bleibt als leere Kennung stehen, damit ein Handy sie nicht noch einmal ablegt. Bei einer Test-ID verschwindet alles samt Zugang.
             $n = 0; $wen = (string) ($d['testId'] ?? '');
@@ -280,6 +311,7 @@ function verwalte(array $a): void {
 
 /* ---------- Eingang ---------- */
 
+raeumeTaeglichAuf();
 $ursprung = $_SERVER['HTTP_ORIGIN'] ?? '';
 if ($ursprung === APP_URSPRUNG) { header('Access-Control-Allow-Origin: ' . APP_URSPRUNG); header('Vary: Origin'); }
 elseif ($ursprung !== '') fehler(403, 'ursprung');
