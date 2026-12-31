@@ -27,7 +27,7 @@ const TEILEN = '<meta name="description" content="Wir suchen die ersten Tester f
 function start(string $hinweis = '', int $code = 200): void {
     $offen = testeinstellungen()['anmeldungOffen'];
     testseite('Testen', '<h1>EVOLIA testen</h1>' . ($hinweis !== '' ? '<p class="karte hinweis" role="alert">' . h($hinweis) . '</p>' : '')
-        . '<p>' . ($offen ? 'Hilf mit, EVOLIA besser zu machen. Gib deine E-Mail-Adresse ein und bestätige sie mit einem Code. Danach entscheidet schorri über deine Anfrage.' : 'Der Test ist geschlossen, neue Anfragen nehmen wir gerade nicht an. Wenn du schon eingeladen bist, melde dich hier an.') . '</p>'
+        . '<p>' . ($offen ? 'Hilf mit, EVOLIA besser zu machen. Gib deine E-Mail-Adresse ein und bestätige sie mit einem Code. Danach entscheiden wir über deine Anfrage.' : 'Der Test ist geschlossen, neue Anfragen nehmen wir gerade nicht an. Wenn du schon eingeladen bist, melde dich hier an.') . '</p>'
         . '<form method="post" action="./"><label for="a">E-Mail-Adresse</label><input id="a" name="adresse" type="email" autocomplete="email" inputmode="email" maxlength="190" required>' . mitWunsch() . '<button name="aktion" value="code">Code schicken</button></form>'
         . '<p class="leise">Mitmachen kannst du ab 16 Jahren. Wir nutzen die Adresse nur für diesen Test, nicht für Werbung. Gespeichert wird sie erst, wenn du sie bestätigst. Mehr dazu unter <a href="/datenschutz/#test">Datenschutz</a>.</p>', $code, $_SERVER['REQUEST_METHOD'] === 'GET' && !array_intersect(['e', 'demo', 'datei', 'verbinden'], array_keys($_GET)) && $code === 200 ? TEILEN : '');
 }
@@ -43,7 +43,7 @@ function einladungsseite(array $t, string $kennung): void {
     else $aus .= '<p>' . (empty($t['aktiv']) ? 'Deine Einladung gilt bis zum ' . datum($t['bis']) . '. ' : '') . 'Zur Sicherheit schicken wir dir einen kurzen Code an die Adresse, unter der du eingeladen bist.</p><form method="post" action="./">' . versteckt('', $kennung) . '<button name="aktion" value="code">Code schicken</button></form>';
     testseite('Einladung', $aus);
 }
-function erneuern(string $kennung, bool $schon): string { return $schon ? '<p class="karte">Deine Bitte um eine neue Einladung liegt bei schorri. Du bekommst eine E-Mail.</p>' : '<form method="post" action="./">' . versteckt('', $kennung) . '<button name="aktion" value="erneuern">Um eine neue Einladung bitten</button></form>'; }
+function erneuern(string $kennung, bool $schon): string { return $schon ? '<p class="karte">Deine Bitte um eine neue Einladung liegt bei uns. Du bekommst eine E-Mail.</p>' : '<form method="post" action="./">' . versteckt('', $kennung) . '<button name="aktion" value="erneuern">Um eine neue Einladung bitten</button></form>'; }
 
 function fordereCodeAn(): void {
     [$id, $an, $kennung] = wer(); if ($id === '') start('Bitte gib eine gültige E-Mail-Adresse ein.', 422);
@@ -68,9 +68,9 @@ function loeseCodeEin(): void {
 /** Für alle, die ihre Adresse bestätigt haben, aber nicht oder nicht mehr hineinkommen. */
 function standseite(array $t, int $code = 200): void {
     $ab = '<form method="post" action="./"><button class="still" name="aktion" value="abmelden">Auf diesem Gerät abmelden</button></form>';
-    if ($t['lage'] === 'zugelassen' && empty($t['kennung'])) testseite('Zugelassen', '<h1>Du bist dabei</h1><p>schorri hat dich zugelassen. Sobald die erste Testfassung bereitliegt, bekommst du eine E-Mail mit deinem Zugang.</p>' . $ab, $code);
+    if ($t['lage'] === 'zugelassen' && empty($t['kennung'])) testseite('Zugelassen', '<h1>Du bist dabei</h1><p>Dein Platz im Test ist frei. Sobald die erste Testfassung bereitliegt, bekommst du eine E-Mail mit deinem Zugang.</p>' . $ab, $code);
     if ($t['lage'] === 'zugelassen') testseite('Einladung abgelaufen', '<h1>Einladung abgelaufen</h1><p>Deine Einladung galt bis zum ' . datum($t['bis']) . '.</p>' . erneuern($t['kennung'], !empty($t['wunsch'])) . $ab, $code);
-    if ($t['lage'] === 'offen') testseite('Anfrage angekommen', '<h1>Danke, deine Adresse ist bestätigt</h1><p>schorri sieht sich deine Anfrage an. Wenn du dabei bist, bekommst du eine E-Mail mit deinem Zugang. Öffne diese Seite danach wieder in diesem Browser, dann brauchst du keinen neuen Code.</p><p class="leise">Deine Anfrage vom ' . datum($t['beantragt']) . ' bleibt höchstens ' . FRIST_OFFEN . ' Tage gespeichert.</p>' . $ab, $code);
+    if ($t['lage'] === 'offen') testseite('Anfrage angekommen', '<h1>Danke, deine Adresse ist bestätigt</h1><p>Wir sehen uns deine Anfrage an. Wenn du dabei bist, bekommst du eine E-Mail mit deinem Zugang. Öffne diese Seite danach wieder in diesem Browser, dann brauchst du keinen neuen Code.</p><p class="leise">Deine Anfrage vom ' . datum($t['beantragt']) . ' bleibt höchstens ' . FRIST_OFFEN . ' Tage gespeichert.</p>' . $ab, $code);
     testseite('Kein Zugang', '<h1>Kein Zugang</h1><p>' . ($t['lage'] === 'abgelehnt' ? 'Im Moment ist für dich leider kein Platz im Test.' : 'Dein Zugang zum Test wurde beendet.') . '</p>', $code);
 }
 
@@ -125,7 +125,7 @@ function dankKarte(array $t): string {
     $lage = $platz && $platz <= DANK_PLAETZE ? '<p><b>Geschafft, du bist auf Platz ' . $platz . ' von ' . DANK_PLAETZE . '.</b> Zur Veröffentlichung schicken wir dir einen Gutschein an deine E-Mail-Adresse.</p>'
         : ($platz ? '<p>Du hast ' . $n . ' hilfreiche Rückmeldungen gegeben, danke! Die ' . DANK_PLAETZE . ' Plätze waren leider schon vergeben. Wird einer frei, rückst du nach.</p>'
         : '<p>Bisher ' . ($n === 1 ? 'war eine deiner Rückmeldungen' : 'waren ' . ($n ?: 'noch keine') . ' deiner Rückmeldungen') . ' hilfreich.' . ($frei ? ' Noch ' . ($frei === 1 ? 'ein Platz ist' : "$frei Plätze sind") . ' frei.' : ' Die Plätze sind gerade alle vergeben.') . '</p>');
-    return '<section class="karte"><h2>Unser Dank</h2><p>Die ersten ' . DANK_PLAETZE . ' Tester mit drei hilfreichen Rückmeldungen bekommen zur Veröffentlichung die Vollversion geschenkt, als Gutschein für den Google Play Store auf Android. schorri entscheidet, was geholfen hat. Es zählt die Reihenfolge, in der die Rückmeldungen ankamen.</p>' . $lage
+    return '<section class="karte"><h2>Unser Dank</h2><p>Die ersten ' . DANK_PLAETZE . ' Tester mit drei hilfreichen Rückmeldungen bekommen zur Veröffentlichung die Vollversion geschenkt, als Gutschein für den Google Play Store auf Android. Wir entscheiden, was geholfen hat. Es zählt die Reihenfolge, in der die Rückmeldungen ankamen.</p>' . $lage
         . '<form method="post" action="./"><label for="n">Dein Name im Abspann (freiwillig)</label><small>Setzen wir eine deiner Ideen um, nennen wir dich so im Spiel. Ein Spitzname genügt. Lässt du das Feld leer, nennen wir dich nicht.</small><input id="n" name="name" maxlength="' . NAME_LAENGE . '" autocomplete="off" value="' . h($t['name'] ?? '') . '"><button class="still" name="aktion" value="name">Speichern</button></form></section>';
 }
 function ladeApk(): void {
@@ -148,7 +148,7 @@ if ($methode === 'POST') {
         case 'einloesen': loeseCodeEin();
         case 'erneuern':
             $t = testerZurKennung($_POST['e'] ?? ''); if ($t && $t['lage'] === 'zugelassen' && empty($t['wunsch']) && ($t['bis'] ?? 0) <= time()) { $t['wunsch'] = true; sichereTester($t); meldeAntrag(); verschickeWartendes(); }
-            testseite('Bitte notiert', '<h1>Danke, wir haben es notiert</h1><p>Wenn schorri zustimmt, bekommst du eine neue Einladung per E-Mail.</p><p><a href="./">Zur Testseite</a></p>');
+            testseite('Bitte notiert', '<h1>Danke, wir haben es notiert</h1><p>Wenn wir zustimmen, bekommst du eine neue Einladung per E-Mail.</p><p><a href="./">Zur Testseite</a></p>');
         case 'abmelden': beendeSitzung('sitzungen', KEKS_TESTER, '/'); header('Location: ./', true, 303); exit;
         case 'testcode': if (!$ich) start(); $e = frischerTestcode($ich); if (!$e) testerseite($ich, 'Du hast gerade mehrere Codes geholt. Versuche es in einer Stunde noch einmal.'); testcodeseite($e);
         case 'verbinden':
