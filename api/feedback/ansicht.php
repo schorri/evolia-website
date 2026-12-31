@@ -3,12 +3,12 @@ declare(strict_types=1);
 /*
  * EVOLIA · Geschützte Ansicht der Rückmeldungen, nur lesend. index.php bindet sie bei einem Seitenaufruf ein.
  *
- * Anmeldung mit einem Code, den der Server an die hinterlegte E-Mail-Adresse schickt. Er gilt 15 Minuten, einmal und nur in dem Browser, der ihn angefordert hat.
+ * Anmeldung mit einem Code, den der Server an die hinterlegte E-Mail-Adresse schickt. Er gilt 30 Minuten, einmal und nur in dem Browser, der ihn angefordert hat. E-Mails kommen manchmal verspätet, deshalb gelten mehrere angeforderte Codes nebeneinander.
  * Danach merkt sich dieser Browser den Zugang 90 Tage in einem Cookie. In keinem Link steckt ein Zugang.
  */
 if (!defined('EVOLIA_FEEDBACK')) { http_response_code(404); exit; }
 
-const KEKS = 'evolia_feedback', CODE_SEKUNDEN = 900, ANSICHT_TAGE = 90;
+const KEKS = 'evolia_feedback', CODE_SEKUNDEN = 1800, ANSICHT_TAGE = 90;
 const NAMEN = ['fehler' => 'Fehler', 'unverstaendlich' => 'Unverständlich', 'idee' => 'Idee', 'gefaellt' => 'Gefällt mir', 'sonstiges' => 'Sonstiges'];
 
 function h($w): string { return htmlspecialchars((string) $w, ENT_QUOTES | ENT_SUBSTITUTE, 'UTF-8'); }
@@ -42,17 +42,20 @@ function anmeldeseite(string $hinweis = '', bool $mitCode = false): void {
 function fordereCodeAn(): void {
     $an = einstellungen()['email'] ?? ''; $wer = 'ansicht ' . hash_hmac('sha256', (string) ($_SERVER['REMOTE_ADDR'] ?? ''), salz());
     if ($an !== '' && erlaubt($wer, [3600 => 4]) && erlaubt('ansicht alle', [3600 => 12])) {
-        $k = bin2hex(random_bytes(32)); $z = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = ''; for ($i = 0; $i < 8; $i++) $code .= $z[random_int(0, strlen($z) - 1)];
-        if (sendePost($an, 'Anmeldecode', "Dein Code für die EVOLIA-Rückmeldungen: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\nEr gilt 15 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) {
-            sichere(ablage() . '/ansicht/code-' . hash('sha256', $k) . '.json', ['code' => hash('sha256', $code), 'bis' => time() + CODE_SEKUNDEN, 'versuche' => 0]); keks($k, time() + CODE_SEKUNDEN);
+        // Hat dieser Browser schon einen offenen Code, kommt der neue dazu. So gilt auch einer, der erst jetzt eintrifft.
+        $k = bin2hex(random_bytes(32)); $c = null; $b = browser();
+        if ($b && ($alt = lies(ablage() . "/ansicht/code-$b.json")) && $alt['bis'] > time() && $alt['versuche'] < 5) { $k = $_COOKIE[KEKS]; $c = $alt; }
+        $z = '23456789ABCDEFGHJKMNPQRSTUVWXYZ'; $code = ''; for ($i = 0; $i < 8; $i++) $code .= $z[random_int(0, strlen($z) - 1)];
+        if (sendePost($an, 'Anmeldecode', "Dein Code für die EVOLIA-Rückmeldungen: " . substr($code, 0, 4) . '-' . substr($code, 4) . "\r\n\r\nEr gilt 30 Minuten und nur in dem Browser, der ihn angefordert hat. Hast du ihn nicht angefordert, kannst du diese E-Mail ignorieren.\r\n")) {
+            sichere(ablage() . '/ansicht/code-' . hash('sha256', $k) . '.json', ['codes' => array_merge($c['codes'] ?? [], [hash('sha256', $code)]), 'bis' => time() + CODE_SEKUNDEN, 'versuche' => $c['versuche'] ?? 0]); keks($k, time() + CODE_SEKUNDEN);
         }
     }
-    anmeldeseite('Der Code ist unterwegs. Schau auch im Spam-Ordner nach. Kommt keiner, versuche es in einer Stunde noch einmal.', true);
+    anmeldeseite('Der Code ist unterwegs. Das kann ein paar Minuten dauern, schau auch im Spam-Ordner nach. Er gilt 30 Minuten. Mehr als vier Codes in einer Stunde verschickt die Seite nicht.', true);
 }
 function loeseCodeEin(): void {
     $b = browser(); $f = $b ? ablage() . "/ansicht/code-$b.json" : ''; $c = $f ? lies($f) : null;
     if (!$c || $c['bis'] < time() || $c['versuche'] >= 5) { if ($f) @unlink($f); anmeldeseite('Der Code ist abgelaufen oder gehört zu einem anderen Browser.', false); }
-    if (!hash_equals($c['code'], hash('sha256', (string) preg_replace('/[^0-9A-Z]/', '', strtoupper(feld('code', 40)))))) { $c['versuche']++; sichere($f, $c); anmeldeseite('Der Code stimmt nicht.', true); }
+    if (!in_array(hash('sha256', (string) preg_replace('/[^0-9A-Z]/', '', strtoupper(feld('code', 40)))), $c['codes'] ?? [], true)) { $c['versuche']++; sichere($f, $c); anmeldeseite('Der Code stimmt nicht.', true); }
     @unlink($f); $k = bin2hex(random_bytes(32)); $bis = time() + ANSICHT_TAGE * 86400;
     sichere(ablage() . '/ansicht/' . hash('sha256', $k) . '.json', ['seit' => time(), 'bis' => $bis]); keks($k, $bis);
     $m = kennung($_GET['m'] ?? ''); header('Location: ' . ($m ? "./?m=$m" : './'), true, 303); exit;
