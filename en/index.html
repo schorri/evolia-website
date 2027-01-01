@@ -103,9 +103,11 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <h2 style="margin:10px 0 14px;font-family:var(--schrift-titel);font-weight:400;font-size:clamp(33px,4.6vw,53px);line-height:1.04;color:#fff;text-wrap:balance">Too little alone. Enough together.</h2>
 <p style="margin:0;max-width:32em">One species lives on light, the other on nutrients. Where neither can thrive alone, they share what they find and become a colony.</p>
 </div>
-<div style="padding:9px;border-radius:42px;background:#021016;width:min(100%,300px);box-shadow:0 30px 60px rgba(0,20,28,.45)">
-<img src="../bilder/handy_kolonie.webp?v=1.0.0" alt="Game image: at the edge of the shade, several cells of two species live in one shared membrane and share their energy (German interface)" style="display:block;width:100%;border-radius:33px">
-</div>
+<figure style="margin:0;width:min(100%,300px)">
+<div style="position:relative;padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video id="kolonie-film" src="../bilder/kolonie-entsteht.mp4" poster="../bilder/kolonie-entsteht.webp" muted loop playsinline preload="none" aria-label="Two cells drift together and merge into a colony, then a golden line hints at what it could become" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video>
+<button type="button" id="kolonie-knopf" aria-label="Play film" data-an="Play film" data-aus="Pause film" style="position:absolute;right:20px;bottom:20px;width:48px;height:48px;padding:0;border:0;border-radius:50%;background:rgba(2,22,30,.72);color:#fff;cursor:pointer"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true" style="display:block;margin:auto"><path d="M6 3.500v13l11-6.500z"/></svg></button></div>
+<figcaption style="margin-top:12px;font-size:15px;color:#bff0e6">From the game: two cells become the first colony</figcaption>
+</figure>
 </div>
 </section>
 
@@ -117,8 +119,9 @@ html{scroll-behavior:smooth}@media(prefers-reduced-motion:reduce){html{scroll-be
 <p style="margin:0;max-width:32em">DNA becomes a cell, cells become a colony. One day some of its descendants set out for the open sea. You can follow them, look out over the whole coast and return to the mother colony at any time.</p>
 </div>
 <figure style="margin:0;width:min(100%,300px)">
-<div style="padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video src="../bilder/planet-oase-english.mp4?v=1.0.0" poster="../bilder/planet-oase-start.webp" controls playsinline preload="none" aria-label="From the oasis across the coast to the edge of the planet" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video></div>
-<figcaption style="margin-top:12px;font-size:15px;color:#bff0e6">From the game, with music: from the oasis to the edge of the planet</figcaption>
+<div style="padding:9px;border-radius:42px;background:#021016;box-shadow:0 30px 60px rgba(0,20,28,.45)"><video src="/entwicklung/gameplay-english.mp4" poster="../bilder/planet-ganz.webp" controls playsinline preload="none" aria-label="From the colonies in the oasis across the island to the whole planet, then down to their descendants at the reef" style="display:block;width:100%;aspect-ratio:9/16;border-radius:33px;background:#02161e"></video></div>
+<figcaption style="margin-top:12px;font-size:15px;color:#bff0e6">From the game, with music: from the oasis to the whole planet</figcaption>
+<a href="/en/development/" style="display:inline-block;padding:10px 0;font-size:15px;font-weight:700">More videos and insights</a>
 </figure>
 </div>
 </section>
@@ -283,6 +286,14 @@ document.getElementById('name').textContent = z.name; document.getElementById('s
 vorladen();
 }));
 new IntersectionObserver((e, o) => { if (e.some((x) => x.isIntersecting)) { o.disconnect(); vorladen(); } }, { rootMargin: '300px' }).observe(bild);
+// Der stille Film läuft nur, solange er zu sehen ist. Bei reduzierter Bewegung oder Datensparen startet er erst auf Tipp.
+const film = document.getElementById('kolonie-film'), knopf = document.getElementById('kolonie-knopf');
+let laeuft = !matchMedia('(prefers-reduced-motion: reduce)').matches && !navigator.connection?.saveData, sichtbar = false;
+const zeige = () => { const an = !film.paused; knopf.setAttribute('aria-label', an ? knopf.dataset.aus : knopf.dataset.an); knopf.querySelector('path').setAttribute('d', an ? 'M5 3.5h3.5v13H5zM11.5 3.5H15v13h-3.5z' : 'M6 3.5v13l11-6.5z'); };
+const stelle = () => { if (laeuft && sichtbar) film.play().catch(zeige); else film.pause(); };
+film.addEventListener('play', zeige); film.addEventListener('pause', zeige);
+knopf.addEventListener('click', () => { laeuft = film.paused; sichtbar = true; stelle(); });
+new IntersectionObserver((e) => { sichtbar = e.at(-1).isIntersecting; stelle(); }, { threshold: 0.35 }).observe(film);
 </script>
 </body>
 </html>
