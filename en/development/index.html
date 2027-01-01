@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="robots" content="noindex,nofollow">
+<title>Making EVOLIA · EVOLIA</title>
+<link rel="stylesheet" href="/marke/marke.css">
+<link rel="icon" href="/marke/kompakt/a-zelle/quadrat-klein.svg">
+<style>
+*{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:0 clamp(16px,5vw,60px);background:radial-gradient(ellipse at 70% 0%,#10434a,transparent 900px),#04171e;color:#effffc;font:17px/1.55 'EVOLIA Text',sans-serif}header,footer,.row{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}header,footer{padding:24px 0}a{color:#86ece1;text-underline-offset:4px}header img{display:block;width:130px}h1,h2{font:600 clamp(32px,4vw,48px)/1.12 'EVOLIA Titel',sans-serif;margin:.35em 0}h1{font-size:clamp(38px,6vw,72px)}p{color:#c1dadb;margin:1em 0}small{color:#ffd487;font-weight:600;letter-spacing:.1em;text-transform:uppercase}section{border-bottom:1px solid #29505a;padding:clamp(32px,6vw,72px) 0}.grid{display:grid;grid-template-columns:1.55fr 1fr;align-items:center;gap:clamp(24px,6vw,76px)}video,.diagram{display:block;width:100%;border-radius:20px;box-shadow:0 12px 40px #0005}video{aspect-ratio:9/16;background:#001219;max-height:70vh;object-fit:contain}.grid>*{min-width:0}body{overflow-wrap:anywhere}.cta{display:inline-block;background:#ffda8b;color:#08212a;font-weight:700;border-radius:32px;text-decoration:none;padding:12px 22px;margin:8px 0}.shots{display:flex;gap:12px;overflow:auto;padding:12px 0;scroll-snap-type:x mandatory}.shots img{flex:none;width:max(18.9%,155px);height:auto;aspect-ratio:338/720;object-fit:cover;scroll-snap-align:start;border-radius:12px}.bar{height:6px;border-radius:8px;background:#1a3b45;margin:4px 0 12px}.bar span{display:block;background:#67e5cf;height:100%;border-radius:inherit}.bar .low{background:#ffcf77}details{border-top:1px solid #29505a;padding:12px 0}summary{cursor:pointer;font-weight:600}details a{display:inline-block;padding:6px 12px 4px 0}footer{font-size:15px;justify-content:flex-start}footer span{margin-right:auto}a:hover,summary:hover{color:white}.cta:hover{background:#fff0c2;color:#04171e}@media(max-width:680px){.grid{grid-template-columns:1fr}video,.diagram{max-width:340px;margin:auto}video{width:min(100%,39vh)}body{font-size:16px}}
+</style>
+<header><a href="/en/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA"></a><a href="/entwicklung/">Deutsch</a></header>
+<main><section class="grid"><div><small>Development · 01.01.2027</small>
+<h1>Making EVOLIA</h1>
+<p>How big is the world when you’re the size of a single cell? At first the oasis fills the screen. Seconds later you have to search for it on the planet.</p>
+<p>Watch the offspring at the reef. What gives away their family resemblance?</p>
+<a class="cta" href="/testen/">Join the alpha (DE) ↗</a>
+<p>Android · Browser · 16+</p>
+<a href="#alien">Explore the ALIEN experiment ↓</a></div>
+<video aria-label="EVOLIA Gameplay" controls playsinline preload="none" poster="/entwicklung/titelbild.jpg" src="/entwicklung/gameplay.mp4"></video></section>
+<section><small>01 / Android · Alpha</small><h2>A new species or wait and see?</h2>
+<p>Five screenshots from the starting oasis. Tap to enlarge. Videos and screenshots are in German.</p>
+<a class="shots" href="/entwicklung/spiel.webp"><img src="/entwicklung/spiel.webp" alt="Oasis" style="object-position:0% center"><img src="/entwicklung/spiel.webp" alt="Cell" style="object-position:25% center"><img src="/entwicklung/spiel.webp" alt="Chapter complete" style="object-position:50% center"><img src="/entwicklung/spiel.webp" alt="Review" style="object-position:75% center"><img src="/entwicklung/spiel.webp" alt="Offspring" style="object-position:100% center"></a></section>
+<section class="grid" id="alien"><div><small>02 / ALIEN · Experiment</small>
+<h2>Half the food, half the population?</h2>
+<p>In ALIEN, twelve starting worlds each ran five ways. Here are four of the five conditions and their mean populations during the intervention.</p>
+<div class="row"><span>Control</span><b>299</b></div><div class="bar"><span class="" style="width:98.35526315789474%"></span></div>
+<div class="row"><span>Half the food</span><b>67</b></div><div class="bar"><span class="low" style="width:22.039473684210524%"></span></div>
+<div class="row"><span>With predators</span><b>194</b></div><div class="bar"><span class="" style="width:63.81578947368421%"></span></div>
+<div class="row"><span>Food relocated</span><b>304</b></div><div class="bar"><span class="" style="width:100%"></span></div>
+<p>In this experiment food quantity mattered a lot, location very little. This lab runs separately from the game. The goal is to let distant reefs evolve offline on a phone using simple rules.</p><a href="https://github.com/chrxh/alien">ALIEN ↗</a></div>
+<video aria-label="ALIEN" controls playsinline preload="none" poster="/entwicklung/labor.jpg" src="/entwicklung/evolutionslabor-deutsch.mp4"></video></section>
+<section class="grid"><div><small>03 / Toolchain</small><h2>From idea to game</h2>
+<p>Eleven strategies share the same 40 seeds. A local script compares 440 runs in under three minutes. Only players can tell us if the game makes them curious.</p>
+<details><summary>Design and code</summary><a href="https://chatgpt.com/">ChatGPT ↗</a> <a href="https://code.claude.com/">Claude Code ↗</a> <a href="https://openai.com/codex/">Codex ↗</a> <a href="https://github.com/">GitHub ↗</a></details>
+<details><summary>World and graphics</summary><a href="https://www.blender.org/">Blender ↗</a> <a href="https://www.python.org/">Python ↗</a> <a href="https://github.com/Comfy-Org/ComfyUI">ComfyUI ↗</a> <a href="https://threejs.org/">Three.js ↗</a></details>
+<details><summary>Audio</summary><a href="https://github.com/sgossner/VSCO-2-CE">VSCO 2 CE ↗</a> <a href="https://bigsoundbank.com/">BigSoundBank ↗</a> <a href="https://developer.mozilla.org/en-US/docs/Web/API/Web_Audio_API">Web Audio API ↗</a></details>
+<details><summary>Build</summary><a href="https://nodejs.org/">Node.js ↗</a> <a href="https://www.typescriptlang.org/">TypeScript ↗</a> <a href="https://vite.dev/">Vite ↗</a> <a href="https://capacitorjs.com/">Capacitor ↗</a> <a href="https://gradle.org/">Gradle ↗</a></details>
+<details><summary>Tests</summary><a href="https://vitest.dev/">Vitest ↗</a> <a href="https://playwright.dev/">Playwright ↗</a> <a href="https://developer.android.com/studio/run/emulator">Android Emulator ↗</a></details></div>
+<a href="/entwicklung/toolchain-konzept.png"><img class="diagram" loading="lazy" src="/entwicklung/toolchain-konzept.png" alt="Enlarge toolchain diagram"></a></section>
+<div class="row"><h2>What will you discover?</h2><a class="cta" href="/testen/">Test EVOLIA (DE) ↗</a></div></main>
+<footer><span>Spielidee von schorri</span><a href="https://www.instagram.com/playevolia/">Instagram</a><a href="/impressum/">Legal notice</a><a href="/datenschutz/">Privacy</a></footer></html>
