@@ -50,6 +50,24 @@ function testerZurKennung($k): ?array { if (is_string($k) && preg_match('/^[0-9a
 function darfRein(array $t): bool { return $t['lage'] === 'zugelassen' && (!empty($t['aktiv']) || ($t['bis'] ?? 0) > time()); }
 function codeEingeloest(array $t): bool { foreach (alle('zugaenge') as $f) { $z = lies($f); if ($z && ($z['art'] ?? '') !== 'web' && $z['einladung'] === ($t['nr'] ?? '-')) return true; } return false; }
 
+/**
+ * Womit jemand spielt, soweit es ohnehin bekannt ist: `app`, `web` oder leer. Gezählt werden nur Zugänge, die noch gelten, auch aus früheren Einladungen.
+ * Eine verbundene App geht vor. Ein Webzugang entsteht erst mit einer Rückmeldung aus der Webdemo, ein Download hinterlässt nichts. Leer heißt deshalb unklar und nicht untätig.
+ */
+function nutzung(array $t, ?array $zugaenge = null): string {
+    $web = false; foreach ($zugaenge ?? alleZugaenge() as $z) if (gehoertZu($t, $z)) { if (($z['art'] ?? '') !== 'web') return 'app'; $web = true; }
+    return $web ? 'web' : '';
+}
+function alleZugaenge(): array { return array_values(array_filter(array_map('lies', alle('zugaenge')))); }
+/** Die Angebote, über deren aktuelle Fassung diese Person noch eine E-Mail bekommt. Wer nur die App nutzt, erfährt nichts von einer neuen Webdemo und umgekehrt. Rückt nach dem Zurückziehen eine ältere Fassung nach, ist das keine Neuigkeit. */
+function updateFuer(array $t, ?array $zugaenge = null): array {
+    if (!darfRein($t)) return []; $n = nutzung($t, $zugaenge); $neu = [];
+    foreach (['app' => ['apk'], 'web' => ['web'], '' => ['apk', 'web']][$n] as $a) if ($f = aktuelle($a)) { $alt = (string) ($t['informiert'][$a] ?? ''); if ($alt !== $f['version'] && laufnummer($alt) <= laufnummer($f['version'])) $neu[$a] = $f; }
+    return $neu;
+}
+/** Merkt beide Angebote als mitgeteilt. So folgt auch dann keine zweite E-Mail, wenn jemand erst danach die App verbindet. */
+function merkeInformiert(array $t): array { foreach (['apk', 'web'] as $a) if ($x = aktuelle($a)) $t['informiert'][$a] = $x['version']; return $t; }
+
 /* ---------- App verbinden ---------- */
 
 const GERAETE = 5;
@@ -188,9 +206,13 @@ function einladungBrief(array $t, string $code): array {
     $brief[] = ['klein', 'Bitte gib ' . (appVerbindet() ? 'Link und App' : 'Link, Code und App') . ' nicht weiter. Auf der Testseite kannst du jederzeit aufhören und deine Daten löschen.'];
     return $brief;
 }
-function updateBrief(array $f, string $art): array {
-    $app = $art === 'apk'; return array_merge([['titel', $app ? 'Neue Version der App' : 'Neue Version der Webdemo'], ['text', 'Für den EVOLIA-Test gibt es eine neue Fassung: ' . ($app ? 'Android-App' : 'Webdemo') . " {$f['version']}."]], $f['aenderungen'] ? [['liste', 'Neu darin', array_map(fn($x) => ['', $x], $f['aenderungen'])]] : [],
-        [['knopf', 'Testseite', $app ? 'App herunterladen' : 'Zur Testseite', TESTEN], ['klein', $app ? 'Installiere sie einfach über die vorhandene App. Dein Spielstand bleibt erhalten, lösche die App vorher nicht.' : 'Öffne die Webdemo neu. Dein Spielstand bleibt in diesem Browser erhalten.']]);
+/** `$neu` enthält nur die Angebote, die diese Person betreffen, siehe updateFuer(). Bei beiden nennt ein einziger Brief beide Wege. Ist `$unklar`, womit sie spielt, und nur eines neu, sagt er das dazu. */
+function updateBrief(array $neu, bool $unklar): array {
+    $app = $neu['apk'] ?? null; $web = $neu['web'] ?? null; $liste = []; foreach ($neu as $f) foreach ($f['aenderungen'] as $x) if (!in_array(['', $x], $liste, true)) $liste[] = ['', $x];
+    $appweg = 'Installiere sie einfach über die vorhandene App. Dein Spielstand bleibt erhalten, lösche die App vorher nicht.'; $webweg = 'Öffne die Webdemo neu. Dein Spielstand bleibt in diesem Browser erhalten.';
+    if ($app && $web) { $titel = 'Neue Testversion'; $satz = 'Für den EVOLIA-Test gibt es eine neue Fassung für Android-App und Webdemo.'; $knopf = 'Zur Testseite'; $wege = [['liste', 'So bekommst du sie', [['Android-App', "Lade sie auf der Testseite herunter. $appweg"], ['Webdemo', $webweg]]]]; }
+    else { $titel = $app ? 'Neue Version der App' : 'Neue Version der Webdemo'; $satz = 'Für den EVOLIA-Test gibt es eine neue Fassung: ' . ($app ? "Android-App {$app['version']}" : "Webdemo {$web['version']}") . '.'; $knopf = $app ? 'App herunterladen' : 'Zur Testseite'; $wege = [['klein', $app ? $appweg : $webweg]]; if ($unklar) $wege[] = ['klein', 'Spielst du nur ' . ($app ? 'die Webdemo' : 'in der App') . ', brauchst du nichts zu tun.']; }
+    $auf = ['knopf', 'Testseite', $knopf, TESTEN]; return array_merge([['titel', $titel], ['text', $satz]], $liste ? [['liste', 'Neu darin', $liste]] : [], $app && $web ? array_merge($wege, [$auf]) : array_merge([$auf], $wege));
 }
 /** Lädt genau einmal ein. Die vorige Einladung verfällt, ein schon eingelöster Zugang bleibt. Der Code steht nur in der E-Mail, nach einem Versandfehler entsteht deshalb ein neuer. */
 function ladeEin(string $id): bool {
@@ -199,7 +221,7 @@ function ladeEin(string $id): bool {
     $e = neueEinladung(EINLADUNG_TAGE, !empty($t['probe']));
     $t = ['nr' => $e['nr'], 'nrs' => array_merge($t['nrs'] ?? [], [$e['nr']]), 'kennung' => bin2hex(random_bytes(8)), 'bis' => time() + EINLADUNG_TAGE * 86400, 'wunsch' => false] + $t; $t['eingeladen'] = null; sichereTester($t);
     if (!sendePost($t['email'], 'deine Einladung zum Test', einladungBrief($t, $e['code']), '', 'einladung')) return false;
-    $t['eingeladen'] = time(); foreach (['apk', 'web'] as $a) if ($x = aktuelle($a)) $t['informiert'][$a] = $x['version']; sichereTester($t); return true;
+    $t['eingeladen'] = time(); sichereTester(merkeInformiert($t)); return true;
 }
 /** Verschickt, was wartet: Einladungen erst, wenn es etwas zu testen gibt. Nach einem Fehler folgt frühestens in zehn Minuten der nächste Versuch. */
 function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
@@ -214,8 +236,9 @@ function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
             $gut = sendePost($an, 'neue Testanfrage', [['titel', 'Jemand möchte mitspielen'], ['text', ($neu === 1 ? 'Eine neue Anfrage' : "$neu neue Anfragen") . ' zum EVOLIA-Test.'], ['knopf', 'Ansehen und entscheiden', 'Ansehen und entscheiden', VERWALTUNG]]); if ($gut) { sichere($f, ['art' => 'antraege', 'offen' => 0, 'zuletzt' => $jetzt, 'versuch' => 0, 'mal' => 0]); $hoechstens--; continue; }
         } elseif ($p['art'] === 'einladung') { if (!gibtAngebot()) continue; $gut = ladeEin($p['tester']); }
         else {
-            $t = tester($p['tester']); $x = aktuelle($p['angebot']); $gut = !$t || !$x || !darfRein($t) || ($t['informiert'][$p['angebot']] ?? '') === $x['version'];
-            if (!$gut && ($gut = sendePost($t['email'], 'neue Testfassung', updateBrief($x, $p['angebot']), '', 'neu'))) { $t['informiert'][$p['angebot']] = $x['version']; sichereTester($t); }
+            // Entschieden wird erst beim Verschicken: Inzwischen kann die App verbunden oder eine Fassung zurückgezogen sein.
+            $t = tester($p['tester']); $neu = $t ? updateFuer($t) : []; $gut = !$neu;
+            if (!$gut && ($gut = sendePost($t['email'], 'neue Testfassung', updateBrief($neu, nutzung($t) === ''), '', 'neu'))) sichereTester(merkeInformiert($t));
         }
         $hoechstens--; if ($gut) @unlink($f); else { error_log('EVOLIA Test: E-Mail nicht angenommen'); $p['versuch'] = $jetzt; $p['mal']++; sichere($f, $p); }
     }
