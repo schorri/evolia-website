@@ -118,6 +118,7 @@ if ($methode === 'POST') {
 }
 if ($methode !== 'GET') { header('Allow: GET, POST'); fehler(405, 'methode'); }
 if (!$s) anmeldeseite();
-if (alleTest('post')) { sperre(); verschickeWartendes(); }
+// Was die Übersicht gleich zeigt, braucht keine E-Mail mehr.
+if (alleTest('post')) { sperre(); if (!isset($_GET['meldungen'])) antraegeErledigt(); verschickeWartendes(); }
 if (isset($_GET['meldungen'])) meldungsseite($s);
 uebersicht($s);

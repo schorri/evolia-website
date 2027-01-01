@@ -15,7 +15,7 @@ Official EVOLIA website
 | `/testen/verwaltung/` | Übersicht für schorri: zulassen, ablehnen, neu einladen, sperren, löschen, über Updates informieren |
 | `/test/` | Webdemo, jede Datei nur mit gültiger Anmeldung |
 
-Nach dem ersten Hochladen ist die Anmeldung geschlossen, und es liegt keine Fassung bereit. Adressen, Codes, Anmeldungen und Testfassungen liegen in `evolia-test-privat` neben dem öffentlichen Ordner, nie im Repository. Fassungen kommen nur unterschrieben über `tools/testfassung.mjs` im Spiel-Repository hinauf. Zulassen und Einladen geht ausschließlich auf der Verwaltungsseite.
+Nach dem ersten Hochladen ist die Anmeldung geschlossen, und es liegt keine Fassung bereit. Adressen, Codes, Anmeldungen und Testfassungen liegen in `evolia-test-privat` neben dem öffentlichen Ordner, nie im Repository. Fassungen kommen nur unterschrieben über `tools/testfassung.mjs` im Spiel-Repository hinauf. Zulassen und Einladen geht ausschließlich auf der Verwaltungsseite. Der Hinweis auf neue Anfragen geht höchstens einmal je Stunde hinaus und nur, solange eine noch auf eine Entscheidung wartet und nicht schon in der Übersicht zu sehen war.
 
 ## Impressum, Datenschutz und Kontakt
 

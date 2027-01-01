@@ -209,7 +209,9 @@ function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
         if (!$sofort && ($p['versuch'] > $jetzt - 600 || $p['mal'] >= 12)) continue;
         if ($p['art'] === 'antraege') {
             $an = einstellungen()['email'] ?? ''; if (!$p['offen'] || $an === '' || ($p['zuletzt'] ?? 0) > $jetzt - 3600) continue;
-            $gut = sendePost($an, 'neue Testanfrage', [['titel', 'Jemand möchte mitspielen'], ['text', ($p['offen'] === 1 ? 'Eine neue Anfrage' : "{$p['offen']} neue Anfragen") . ' zum EVOLIA-Test.'], ['knopf', 'Ansehen und entscheiden', 'Ansehen und entscheiden', VERWALTUNG]]); if ($gut) { sichere($f, ['art' => 'antraege', 'offen' => 0, 'zuletzt' => $jetzt, 'versuch' => 0, 'mal' => 0]); $hoechstens--; continue; }
+            // Gezählt wird beim Eingang, verschickt manchmal viel später. Was inzwischen entschieden ist, zählt nicht mehr.
+            $neu = min($p['offen'], count(array_filter(alleTester(), 'wartetAufEntscheidung'))); if (!$neu) { antraegeErledigt(); continue; }
+            $gut = sendePost($an, 'neue Testanfrage', [['titel', 'Jemand möchte mitspielen'], ['text', ($neu === 1 ? 'Eine neue Anfrage' : "$neu neue Anfragen") . ' zum EVOLIA-Test.'], ['knopf', 'Ansehen und entscheiden', 'Ansehen und entscheiden', VERWALTUNG]]); if ($gut) { sichere($f, ['art' => 'antraege', 'offen' => 0, 'zuletzt' => $jetzt, 'versuch' => 0, 'mal' => 0]); $hoechstens--; continue; }
         } elseif ($p['art'] === 'einladung') { if (!gibtAngebot()) continue; $gut = ladeEin($p['tester']); }
         else {
             $t = tester($p['tester']); $x = aktuelle($p['angebot']); $gut = !$t || !$x || !darfRein($t) || ($t['informiert'][$p['angebot']] ?? '') === $x['version'];
@@ -220,6 +222,11 @@ function verschickeWartendes(int $hoechstens = 3, bool $sofort = false): void {
 }
 /** schorri erfährt nur die Anzahl. Weitere Anfragen sammeln sich eine Stunde lang. */
 function meldeAntrag(): void { $f = testablage() . '/post/antraege.json'; $p = lies($f) ?? ['art' => 'antraege', 'offen' => 0, 'zuletzt' => 0, 'versuch' => 0, 'mal' => 0]; $p['offen']++; sichere($f, $p); }
+
+/** Neue Anfrage oder Bitte um eine neue Einladung. */
+function wartetAufEntscheidung(array $t): bool { return $t['lage'] === 'offen' || ($t['lage'] === 'zugelassen' && !empty($t['wunsch'])); }
+/** Nichts mehr zu melden: schorri hat die Anfragen gerade in der Übersicht vor sich, oder keine wartet mehr. Der Abstand von einer Stunde bleibt. */
+function antraegeErledigt(): void { $f = testablage() . '/post/antraege.json'; $p = lies($f); if ($p && ($p['offen'] || $p['mal'])) sichere($f, ['offen' => 0, 'versuch' => 0, 'mal' => 0] + $p); }
 
 /* ---------- Dank ---------- */
 
