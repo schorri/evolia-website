@@ -23,7 +23,7 @@ mitAngaben();
 <a class="marke" href="/"><img src="/marke/wortmarke/evolia-hell.svg" alt="EVOLIA, zur Startseite" width="124" height="26"></a>
 <p class="entwurf">Diese Seite wird gerade eingerichtet. Die markierten Angaben fehlen noch.</p>
 <h1>Datenschutz</h1>
-<p>Stand: 31. Dezember 2026</p>
+<p>Stand: 1. Januar 2027</p>
 <h2>Verantwortlich</h2>
 <p><mark>[Vor- und Nachname]</mark><br><mark>[Straße und Hausnummer]</mark><br><mark>[Postleitzahl und Ort]</mark><br><mark>[Land]</mark><br>E-Mail: <mark>[öffentliche E-Mail-Adresse]</mark></p>
 <h2>Besuch der Website</h2>
@@ -36,7 +36,7 @@ mitAngaben();
 <p>Schreibst du uns über das Kontaktformular, bekommen wir deine E-Mail-Adresse und deine Nachricht als E-Mail. Auf unserem Server speichern wir beides nicht. Unser Postfach liegt bei Google (Gmail). Wir nutzen deine Angaben nur, um dir zu antworten (Art. 6 Abs. 1 Buchst. f DSGVO), und löschen sie spätestens 6 Monate nach der letzten Nachricht. Zum Schutz vor Spam zählen wir Nachrichten für höchstens einen Tag, mit einer täglich wechselnden Prüfsumme statt deiner IP-Adresse.</p>
 <h2 id="test">Geschlossener Test</h2>
 <p>Die Teilnahme ist freiwillig. Grundlage ist die Durchführung des Tests, an dem du teilnehmen möchtest (Art. 6 Abs. 1 Buchst. b DSGVO). Mindestalter: 16 Jahre.</p>
-<p><b>Deine E-Mail-Adresse</b> nutzen wir nur für den Test: für Anmeldecodes, deine Einladung und Hinweise auf neue Testfassungen. Wir speichern sie erst, wenn du sie mit einem Code bestätigt hast. Werbung bekommst du nicht.</p>
+<p><b>Deine E-Mail-Adresse</b> nutzen wir nur für den Test: für Anmeldecodes, deine Einladung und Hinweise auf neue Testfassungen. Ist deine App verbunden oder kam eine Rückmeldung aus der Webdemo, schicken wir dir nur den passenden Hinweis. Wir speichern die Adresse erst, wenn du sie mit einem Code bestätigt hast. Werbung bekommst du nicht.</p>
 <ul>
 <li>Anfragen ohne Entscheidung löschen wir nach 90 Tagen, abgelehnte nach 30 Tagen.</li>
 <li>Bist du dabei, löschen wir deine Adresse 180 Tage nach deinem letzten Besuch der Testseite.</li>

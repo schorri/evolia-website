@@ -26,12 +26,15 @@ function frage(array $s, string $titel, string $satz, string $aktion, string $ja
 function zurueck(string $was): void { header('Location: ./?' . http_build_query(['fertig' => $was]), true, 303); exit; }
 const FERTIG = ['zu' => 'Freigegeben. Die Einladung geht hinaus, sobald eine Testfassung bereitliegt.', 'ab' => 'Abgelehnt. Es ging keine E-Mail hinaus.', 'neu' => 'Neue Einladung ist unterwegs. Der bisherige offene Code gilt nicht mehr.', 'sperre' => 'Zugang beendet. Anmeldung, Download, Webdemo und Rückmeldungen sind gesperrt.', 'weg' => 'Alles zu dieser Person ist gelöscht.', 'schon' => 'Das war schon erledigt.', 'auf' => 'Die Anmeldung ist offen.', 'zu-an' => 'Die Anmeldung ist geschlossen.', 'post' => 'Neuer Versandversuch gestartet.', 'info' => 'Die Tester werden informiert.', 'dank' => 'Gemerkt. Die Zählung bleibt auch, wenn die Meldung nach der Löschfrist verschwindet.', 'undank' => 'Zurückgenommen.'];
 
-function anzeigeLage(array $t): string {
+const NUTZUNG = ['app' => 'App verbunden.', 'web' => 'Nutzt die Webdemo.', '' => 'App oder Webdemo: nicht erkennbar.'];
+/** Alle, die noch keine E-Mail zur aktuellen Testversion haben, mit den Angeboten, die sie betreffen. */
+function zuInformieren(array $zugaenge): array { $wen = []; foreach (alleTester() as $t) if ($neu = updateFuer($t, $zugaenge)) $wen[$t['id']] = array_keys($neu); return $wen; }
+function anzeigeLage(array $t, array $zugaenge): string {
     $p = lies(testablage() . "/post/einladung-{$t['id']}.json");
     if ($p) return !gibtAngebot() ? 'Einladung wartet auf die erste Testfassung.' : ($p['mal'] ? "E-Mail nicht angenommen, {$p['mal']}. Versuch " . datum($p['versuch'], true) . '.' : 'Einladung geht gleich hinaus.');
     if (!empty($t['wunsch'])) return 'Bittet um eine neue Einladung.';
     $aus = !empty($t['eingeladen']) ? 'Eingeladen am ' . datum($t['eingeladen']) : 'Noch nicht eingeladen';
-    return $aus . (!empty($t['aktiv']) ? ', angemeldet, zuletzt da am ' . datum($t['zuletzt'] ?? $t['eingeladen']) . '.' : (($t['bis'] ?? 0) > time() ? ', gilt bis ' . datum($t['bis']) . ', noch nicht angemeldet.' : ', abgelaufen.')) . (codeEingeloest($t) ? ' App-Code eingelöst.' : '');
+    return $aus . (!empty($t['aktiv']) ? ', angemeldet, zuletzt da am ' . datum($t['zuletzt'] ?? $t['eingeladen']) . '.' : (($t['bis'] ?? 0) > time() ? ', gilt bis ' . datum($t['bis']) . ', noch nicht angemeldet.' : ', abgelaufen.')) . (!empty($t['aktiv']) ? ' ' . NUTZUNG[nutzung($t, $zugaenge)] : '');
 }
 function dankText(array $t): string { $h = hilfreiche($t); $u = umgesetzte($t); $n = $t['name'] ?? ''; return trim(($h ? "$h hilfreich" . ($u ? ", $u umgesetzt" : '') . '. ' : '') . ($n !== '' ? "Abspann: „{$n}“." : ($u ? 'Kein Name für den Abspann hinterlegt.' : ''))); }
 /** Rückmeldungen zum Einordnen. Text und Name stammen von Testern und stehen hier nur als Inhalt. */
@@ -55,16 +58,18 @@ function dankteil(): string {
 function uebersicht(array $s): void {
     $alle = alleTester(); usort($alle, fn($a, $b) => ($b['beantragt'] ?? 0) <=> ($a['beantragt'] ?? 0)); $nach = fn(string $l) => array_values(array_filter($alle, fn($t) => $t['lage'] === $l));
     $offen = $nach('offen'); $zu = $nach('zugelassen'); usort($zu, fn($a, $b) => (int) !empty($b['wunsch']) <=> (int) !empty($a['wunsch'])); $aktiv = count(array_filter($zu, fn($t) => !empty($t['aktiv']))); $meldungen = count(array_filter(alle('ids'), fn($f) => !empty(lies($f)['pfad'])));
-    $e = testeinstellungen(); $fb = einstellungen(); $id = fn(array $t) => ['id' => $t['id']];
+    $e = testeinstellungen(); $fb = einstellungen(); $id = fn(array $t) => ['id' => $t['id']]; $zugaenge = alleZugaenge();
     $aus = '<h1>Testerverwaltung</h1>' . (isset(FERTIG[$_GET['fertig'] ?? '']) ? '<p class="karte hinweis" role="status">' . h(FERTIG[$_GET['fertig']]) . '</p>' : '')
         . '<div class="reihe"><p class="karte"><span class="zahl">' . count($offen) . '</span>offene Anfragen</p><p class="karte"><span class="zahl">' . $aktiv . '</span>aktive Tester</p><p class="karte"><span class="zahl">' . $meldungen . '</span><a href="/api/feedback/">Rückmeldungen</a></p></div>';
     $aus .= '<h2>Offene Anfragen</h2>' . ($offen ? '' : '<p class="leise">Gerade keine.</p>');
     foreach ($offen as $t) $aus .= '<section class="karte"><b>' . h($t['email']) . '</b><br><small>bestätigt am ' . datum($t['beantragt'], true) . '</small><div class="reihe">' . knopf($s, 'zulassen', 'Freigeben', '', $id($t)) . knopf($s, 'ablehnen', 'Ablehnen', 'still', $id($t)) . '</div></section>';
     $aus .= '<h2>Freigegeben</h2>' . ($zu ? '' : '<p class="leise">Noch niemand.</p>');
-    foreach ($zu as $t) $aus .= '<section class="karte' . (!empty($t['wunsch']) ? ' hinweis' : '') . '"><b>' . h($t['email']) . '</b><br><small>' . h(trim(anzeigeLage($t) . ' ' . dankText($t))) . '</small><div class="reihe">' . knopf($s, 'neu', 'Neu einladen', 'still', $id($t)) . knopf($s, 'sperren', 'Sperren', 'gefahr', $id($t)) . '</div>' . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</section>';
+    foreach ($zu as $t) $aus .= '<section class="karte' . (!empty($t['wunsch']) ? ' hinweis' : '') . '"><b>' . h($t['email']) . '</b><br><small>' . h(trim(anzeigeLage($t, $zugaenge) . ' ' . dankText($t))) . '</small><div class="reihe">' . knopf($s, 'neu', 'Neu einladen', 'still', $id($t)) . knopf($s, 'sperren', 'Sperren', 'gefahr', $id($t)) . '</div>' . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</section>';
     foreach (['gesperrt' => 'Gesperrt', 'abgelehnt' => 'Abgelehnt'] as $l => $n) if ($x = $nach($l)) { $aus .= '<details class="karte"><summary>' . $n . ' (' . count($x) . ')</summary>'; foreach ($x as $t) $aus .= '<p><b>' . h($t['email']) . '</b><br><small>seit ' . datum($t['entschieden']) . '</small></p><div class="reihe">' . knopf($s, 'zulassen', 'Wieder freigeben', 'still', $id($t)) . knopf($s, 'loeschen', 'Daten löschen', 'still', $id($t)) . '</div>'; $aus .= '</details>'; }
     $aus .= dankteil() . '<h2>Testfassungen</h2>';
-    foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) { $f = aktuelle($a); $wen = $f ? count(array_filter($zu, fn($t) => darfRein($t) && ($t['informiert'][$a] ?? '') !== $f['version'])) : 0; $aus .= '<section class="karte"><b>' . $n . '</b><br><small>' . ($f ? 'Version ' . h($f['version']) . ' seit ' . datum($f['datum']) : 'Noch keine freigegeben.') . '</small>' . ($wen ? knopf($s, 'informieren', $wen === 1 ? 'Einen Tester über diese Version informieren' : "$wen Tester über diese Version informieren", 'still', ['angebot' => $a]) : '') . '</section>'; }
+    foreach (['apk' => 'Android-App', 'web' => 'Webdemo'] as $a => $n) { $f = aktuelle($a); $aus .= '<section class="karte"><b>' . $n . '</b><br><small>' . ($f ? 'Version ' . h($f['version']) . ' seit ' . datum($f['datum']) : 'Noch keine freigegeben.') . '</small>' . '</section>'; }
+    if ($wen = count(zuInformieren($zugaenge))) $aus .= '<section class="karte hinweis"><p>' . ($wen === 1 ? 'Ein Tester weiß' : "$wen Tester wissen") . ' noch nichts von der neuen Version. Der Text richtet sich danach, ob jemand die App oder die Webdemo nutzt.</p>' . knopf($s, 'informieren', $wen === 1 ? 'Einen Tester informieren' : "$wen Tester informieren") . '</section>';
+    elseif (gibtAngebot() && $zu) $aus .= '<p class="leise">Alle Tester sind informiert.</p>';
     $wartet = count(array_filter(alleTest('post'), fn($f) => (lies($f)['mal'] ?? 0) > 0));
     $aus .= '<h2>Betrieb</h2><section class="karte"><p>Neue Anfragen: <b>' . ($e['anmeldungOffen'] ? 'offen' : 'geschlossen') . '</b><br>Rückmeldungen: <b>' . ($fb['offen'] ? 'offen' : 'geschlossen') . '</b>, ' . (int) $fb['aufbewahrungTage'] . ' Tage gespeichert</p>' . knopf($s, $e['anmeldungOffen'] ? 'schliessen' : 'oeffnen', $e['anmeldungOffen'] ? 'Anmeldung schließen' : 'Anmeldung öffnen', 'still') . ($wartet ? '<p>' . $wartet . ' E-Mails ließen sich nicht verschicken.</p>' . knopf($s, 'post', 'Jetzt noch einmal versuchen', 'still') : '') . '</section>' . knopf($s, 'abmelden', 'Auf diesem Gerät abmelden', 'still');
     testseite('Verwaltung', $aus);
@@ -89,10 +94,13 @@ function entscheide(array $s): void {
         case 'loeschen': frage($s, 'Alle Daten löschen?', "Adresse, Zugang und alle Rückmeldungen von {$t['email']}, die noch auf dem Server liegen, verschwinden, ebenso ein Platz für die Vollversion. Das lässt sich nicht rückgängig machen. Die Person könnte sich danach neu anmelden.", 'loeschen-ja', 'Ja, löschen', ['id' => $id]);
         case 'loeschen-ja': loescheAlles($id); zurueck('weg');
         case 'informieren': case 'informieren-ja':
-            $art = feld('angebot', 3); $f = in_array($art, ['apk', 'web'], true) ? aktuelle($art) : null; if (!$f) zurueck('schon');
-            $wen = array_filter(alleTester(), fn($x) => darfRein($x) && ($x['informiert'][$art] ?? '') !== $f['version']); if (!$wen) zurueck('schon');
-            if ($a === 'informieren') frage($s, 'E-Mail verschicken?', count($wen) . (count($wen) === 1 ? ' Tester bekommt' : ' Tester bekommen') . " eine E-Mail zur Version {$f['version']}. Jeder bekommt sie nur einmal.", 'informieren-ja', 'Ja, verschicken', ['angebot' => $art], '');
-            foreach ($wen as $x) if (!is_file(testablage() . "/post/update-$art-{$x['id']}.json")) merkePost("update-$art-{$x['id']}", ['art' => 'update', 'angebot' => $art, 'tester' => $x['id']]);
+            $wen = zuInformieren(alleZugaenge()); if (!$wen) zurueck('schon');
+            if ($a === 'informieren') {
+                $n = ['apk' => 0, 'web' => 0, 'apk,web' => 0]; foreach ($wen as $x) $n[implode(',', $x)]++; $je = [];
+                foreach (['apk' => 'nur zur Android-App', 'web' => 'nur zur Webdemo', 'apk,web' => 'mit beiden Wegen, weil nicht erkennbar ist, was sie nutzen'] as $k => $w) if ($n[$k]) $je[] = "{$n[$k]} $w";
+                frage($s, 'E-Mail verschicken?', count($wen) . (count($wen) === 1 ? ' Tester bekommt' : ' Tester bekommen') . ' genau eine E-Mail zur neuen Version: ' . implode(', ', $je) . '.', 'informieren-ja', 'Ja, verschicken', [], '');
+            }
+            foreach (array_keys($wen) as $x) if (!is_file(testablage() . "/post/update-$x.json")) merkePost("update-$x", ['art' => 'update', 'tester' => $x]);
             verschickeWartendes(25); zurueck('info');
         case 'oeffnen': case 'schliessen': sichere(testablage() . '/einstellungen.json', ['anmeldungOffen' => $a === 'oeffnen'] + testeinstellungen()); zurueck($a === 'oeffnen' ? 'auf' : 'zu-an');
         case 'post': verschickeWartendes(25, true); zurueck('post');
