@@ -29,7 +29,7 @@ function bereitstellen(): void {
     switch ($a['aktion'] ?? '') {
         case 'stand':
             $l = ['offen' => 0, 'zugelassen' => 0, 'abgelehnt' => 0, 'gesperrt' => 0]; foreach (alleTester() as $t) $l[$t['lage']]++;
-            $gut(['php' => PHP_VERSION, 'anmeldungOffen' => testeinstellungen()['anmeldungOffen'], 'tester' => $l, 'aktiv' => count(array_filter(alleTester(), fn($t) => $t['lage'] === 'zugelassen' && !empty($t['aktiv']))), 'fassungen' => array_map(fn($x) => array_map('kurzfassung', $x), fassungen()), 'wartendePost' => count(alleTest('post')), 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'ausserhalb' => strpos(testablage() . '/', oeffentlich() . '/') !== 0]);
+            $gut(['php' => PHP_VERSION, 'anmeldungOffen' => testeinstellungen()['anmeldungOffen'], 'tester' => $l, 'aktiv' => count(array_filter(alleTester(), fn($t) => $t['lage'] === 'zugelassen' && !empty($t['aktiv']))), 'fassungen' => array_map(fn($x) => array_map('kurzfassung', $x), fassungen()), 'fristen' => fristen(), 'wartendePost' => count(alleTest('post')), 'aufgeraeumt' => ($t = @filemtime(ablage() . '/aufgeraeumt')) ? gmdate('c', $t) : null, 'ausserhalb' => strpos(testablage() . '/', oeffentlich() . '/') !== 0]);
         case 'einstellen': if (isset($d['anmeldungOffen'])) sichere(testablage() . '/einstellungen.json', ['anmeldungOffen' => $d['anmeldungOffen'] === true] + testeinstellungen()); $gut(['einstellungen' => testeinstellungen()]);
         case 'fehlende': $gut(['fehlen' => array_values(array_filter(is_array($d['dateien'] ?? null) ? $d['dateien'] : [], fn($s) => istSha($s) && !is_file(dateiZu($s))))]);
         case 'teil':
@@ -45,10 +45,10 @@ function bereitstellen(): void {
             $art = $d['angebot'] ?? ''; if (!in_array($art, ['apk', 'web'], true)) fehler(422, 'angebot'); $f = pruefeFassung(is_array($d['fassung'] ?? null) ? $d['fassung'] : []); $alle = fassungen();
             foreach ($f['dateien'] as $x) if (hash_file('sha256', dateiZu($x['sha256'])) !== $x['sha256']) fehler(422, 'pruefsumme');
             $alle[$art] = array_slice(array_merge([$f], array_values(array_filter($alle[$art], fn($x) => $x['version'] !== $f['version']))), 0, FASSUNGEN_BEHALTEN);
-            sichere(testablage() . '/fassungen.json', $alle); raeumeDateien(); verschickeWartendes(); $gut(['fassung' => kurzfassung($f)]);
+            sichere(testablage() . '/fassungen.json', $alle); beginneFrist($art, $f['version'], ($d['dringend'] ?? false) === true); raeumeDateien(); verschickeWartendes(); $gut(['fassung' => kurzfassung($f)]);
         case 'zurueckziehen':
             // Nimmt die jüngste Fassung vom Netz. Die vorige rückt nach, sonst verschwindet das Angebot.
-            $art = $d['angebot'] ?? ''; if (!in_array($art, ['apk', 'web'], true)) fehler(422, 'angebot'); $alle = fassungen(); if (($alle[$art][0]['version'] ?? null) !== ($d['version'] ?? '')) fehler(409, 'version'); array_shift($alle[$art]); sichere(testablage() . '/fassungen.json', $alle); $gut(['aktuell' => isset($alle[$art][0]) ? kurzfassung($alle[$art][0]) : null]);
+            $art = $d['angebot'] ?? ''; if (!in_array($art, ['apk', 'web'], true)) fehler(422, 'angebot'); $alle = fassungen(); if (($alle[$art][0]['version'] ?? null) !== ($d['version'] ?? '')) fehler(409, 'version'); array_shift($alle[$art]); sichere(testablage() . '/fassungen.json', $alle); beendeFrist($art, $d['version']); $gut(['aktuell' => isset($alle[$art][0]) ? kurzfassung($alle[$art][0]) : null]);
     }
     fehler(400, 'aktion');
 }

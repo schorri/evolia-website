@@ -126,6 +126,28 @@ function beendeSitzungen(string $id): void { foreach (alleTest('sitzungen') as $
 /** `apk` und `web`: jeweils die jüngste zuerst. Ohne Eintrag gibt es das Angebot nicht. */
 function fassungen(): array { return (lies(testablage() . '/fassungen.json') ?? []) + ['apk' => [], 'web' => []]; }
 function aktuelle(string $art): ?array { return fassungen()[$art][0] ?? null; }
+
+/* ---------- Fristen für Updates ---------- */
+
+const UPDATE_FRIST = 48 * 3600; const FRISTEN_BEHALTEN = 40;
+/** Die laufende Nummer aus „0.1.524961-cc119dd“. Andere Namen ergeben 0 und lösen nie eine Pflicht aus. */
+function laufnummer(string $v): int { return preg_match('/^0\.1\.(\d{1,9})-[0-9a-f]{7}$/', $v, $m) ? (int) $m[1] : 0; }
+/** Je Angebot alle bereitgestellten, nicht zurückgezogenen Fassungen mit dem Zeitpunkt, ab dem ältere nicht mehr genügen. Getrennt von den Dateien, weil eine alte Frist auch dann gilt, wenn ihre Fassung schon abgelöst ist. */
+function fristen(): array { return (lies(testablage() . '/fristen.json') ?? []) + ['apk' => [], 'web' => []]; }
+/** Die Frist zählt ab der ersten Bereitstellung. Dieselbe Fassung noch einmal hochzuladen verlängert sie nicht, `dringend` beendet sie sofort. */
+function beginneFrist(string $art, string $version, bool $dringend): void {
+    if (!laufnummer($version)) return; $alle = fristen(); $alt = null; foreach ($alle[$art] as $x) if ($x['version'] === $version) $alt = $x; $ab = $alt['ab'] ?? time();
+    $neu = ['version' => $version, 'ab' => $ab, 'bis' => $dringend ? min($alt['bis'] ?? PHP_INT_MAX, time()) : ($alt['bis'] ?? $ab + UPDATE_FRIST)];
+    $alle[$art] = array_slice(array_merge([$neu], array_values(array_filter($alle[$art], fn($x) => $x['version'] !== $version))), 0, FRISTEN_BEHALTEN); sichere(testablage() . '/fristen.json', $alle);
+}
+function beendeFrist(string $art, string $version): void { $alle = fristen(); $alle[$art] = array_values(array_filter($alle[$art], fn($x) => $x['version'] !== $version)); sichere(testablage() . '/fristen.json', $alle); }
+/** Was das Spiel erfährt. `version` lesen auch ältere Fassungen. Verlangt wird nie mehr, als gerade bereitliegt. */
+function updateauskunft(string $art): array {
+    $f = aktuelle($art); $n = laufnummer((string) ($f['version'] ?? '')); $jetzt = time(); $d = $f ? $f['dateien'][$f['start']] : null;
+    $gilt = array_values(array_filter(fristen()[$art], fn($x) => $n && laufnummer($x['version']) <= $n)); $mindest = null;
+    foreach ($gilt as $x) if ($x['bis'] <= $jetzt && laufnummer($x['version']) > laufnummer((string) $mindest)) $mindest = $x['version'];
+    return ['version' => $f['version'] ?? null, 'neu' => array_slice($f['aenderungen'] ?? [], 0, 6), 'jetzt' => $jetzt, 'mindest' => $mindest, 'fristen' => array_map(fn($x) => ['version' => $x['version'], 'bis' => $x['bis']], $gilt), 'da' => $d && is_file(dateiZu($d['sha256']))];
+}
 function gibtAngebot(): bool { return aktuelle('apk') || aktuelle('web'); }
 /** Dateien heißen wie ihre Prüfsumme. So liegt jede nur einmal da, und ein Update überschreibt nie etwas. */
 function dateiZu(string $sha): string { return testablage() . "/dateien/$sha"; }
